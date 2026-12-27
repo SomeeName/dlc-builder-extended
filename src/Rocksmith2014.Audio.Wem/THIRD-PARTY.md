@@ -2,7 +2,7 @@
 
 | Work | Used for | Licence |
 |---|---|---|
-| [libvorbis](https://xiph.org/vorbis/) and [aoTuV beta 6.03](https://ao-yumi.github.io/aotuv_web/) | `Analysis/Mdct.cs`, `Analysis/RealFft.cs` and the values in `Tables/EncoderTables.bin` | BSD style |
+| [libvorbis](https://xiph.org/vorbis/) and [aoTuV beta 6.03](https://ao-yumi.github.io/aotuv_web/) | the code in `Analysis/` except the resampler, the mixer and the input filter, and the values in `Tables/EncoderTables.bin` | BSD style |
 | [libsamplerate](https://github.com/libsndfile/libsamplerate) | `Analysis/Resampler.cs` and its filter table `Tables/Resampler.bin` (the medium sinc converter) | BSD 2-clause |
 
 `Tables/generate_tables.py` calculates `EncoderTables.bin` from the source code of
@@ -40,6 +40,28 @@ DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
 THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
 (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
+`Analysis/LinearPrediction.cs` follows `lpc.c` of libvorbis. Parts of that file have another copyright notice:
+
+```
+Copyright 1992, 1993, 1994 by Jutta Degener and Carsten Bormann,
+Technische Universita"t Berlin
+
+Any use of this software is permitted provided that this notice is not
+removed and that neither the authors nor the Technische Universita"t
+Berlin are deemed to have made any representations as to the
+suitability of this software for any purpose nor are held responsible
+for any defects of this software. THERE IS ABSOLUTELY NO WARRANTY FOR
+THIS SOFTWARE.
+
+As a matter of courtesy, the authors request to be informed about uses
+this software has found, about bugs in this software, and about any
+improvements that may be of general interest.
+
+Berlin, 28.11.1994
+Jutta Degener
+Carsten Bormann
 ```
 
 ## libsamplerate
