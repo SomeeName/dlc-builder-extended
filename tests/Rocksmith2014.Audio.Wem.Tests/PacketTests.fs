@@ -9,6 +9,43 @@ let private Blocks = [ 0, 128; 1, 1024 ]
 
 let private createFloor block bins = FloorEncoder(setup.Floors[block], setup.Books, bins, (block = 1))
 
+/// Reads the posts of a floor curve as a decoder does.
+let private decodePosts (floor: FloorSetup) (reader: BitReader) =
+    let range = 128
+    Expect.equal (reader.Read 1) 1u "Block has a curve"
+
+    let values =
+        [| int (reader.Read 7)
+           int (reader.Read 7)
+           for partition in floor.PartitionClasses do
+               let bits = floor.ClassSubclassBits[partition]
+               let mutable word = if bits > 0 then setup.Books[floor.ClassMasterBooks[partition]].Decode reader else 0
+               for _ in 1 .. floor.ClassDimensions[partition] do
+                   let book = floor.SubclassBooks[partition][word &&& ((1 <<< bits) - 1)]
+                   word <- word >>> bits
+                   if book >= 0 then setup.Books[book].Decode reader else 0 |]
+
+    let posts = Array.copy values
+    for i in 2 .. posts.Length - 1 do
+        let earlier = [ 0 .. i - 1 ]
+        let low = earlier |> List.filter (fun j -> floor.Posts[j] < floor.Posts[i]) |> List.maxBy (fun j -> floor.Posts[j])
+        let high = earlier |> List.filter (fun j -> floor.Posts[j] > floor.Posts[i]) |> List.minBy (fun j -> floor.Posts[j])
+        let difference = posts[high] - posts[low]
+        let offset = abs difference * (floor.Posts[i] - floor.Posts[low]) / (floor.Posts[high] - floor.Posts[low])
+        let predicted = posts[low] + sign difference * offset
+
+        let below, above = predicted, range - predicted
+        let value = values[i]
+        posts[i] <-
+            if value >= 2 * min below above then
+                if above > below then value else range - 1 - value
+            elif value % 2 = 1 then
+                predicted - (value + 1) / 2
+            else
+                predicted + value / 2
+
+    posts
+
 [<Tests>]
 let floorTests =
     testList "Floor Encoder Tests" [
@@ -27,6 +64,25 @@ let floorTests =
                     (fun (x: float32) y -> Expect.isLessThan (abs (20f * MathF.Log10 x - y)) 2f "Curve is close to the mask")
                     curve
                     mask
+
+            testCase $"Points of the curve can be decoded again ({bins} bins)" <| fun _ ->
+                let floor = createFloor block bins
+                let random = Random 1
+
+                for _ in 1..200 do
+                    // Steps with random heights, so that many points are far away from the line
+                    let steps = Array.init 32 (fun _ -> -10f - 120f * random.NextSingle())
+                    let mask = Array.init bins (fun i -> steps[i * 32 / bins])
+                    let writer = BitWriter()
+
+                    let posts = floor.Fit(ReadOnlySpan mask, ReadOnlySpan(Array.create bins 0f))
+                    floor.Write(writer, posts, Span(Array.zeroCreate bins))
+                    let decoded = decodePosts setup.Floors[block] (BitReader(writer.Finish()))
+
+                    // Points on the line between their neighbours are marked with a high bit and not stored
+                    for post, value in Array.zip posts decoded do
+                        if post < 0x8000 then
+                            Expect.equal value (post / 8) "Point is the same"
 
             testCase $"Block that cannot be heard is one bit ({bins} bins)" <| fun _ ->
                 let floor = createFloor block bins
@@ -71,6 +127,13 @@ let couplerTests =
             for i in 0 .. 1024 / 3 - 33 do
                 Expect.equal (decouple magnitudes[i] angles[i]) (int left[i], int right[i]) $"Bin {i} is the same"
 
+        testCase "Quiet high bins with opposite phases keep both channels" <| fun _ ->
+            let quiet = Array.create 1024 1f
+            let magnitudes, angles = couple quiet (quiet |> Array.map (~-))
+
+            for i in 400..500 do
+                Expect.equal (decouple magnitudes[i] angles[i]) (1, -1) $"Bin {i} is the same"
+
         testCase "Quiet high bins only keep the magnitude" <| fun _ ->
             let quiet = Array.create 1024 1f
             let magnitudes, angles = couple quiet quiet
@@ -83,8 +146,7 @@ let couplerTests =
 /// Magnitude and angle of two values. The books have no code for some pairs that this never gives.
 let private join a b =
     let magnitude = if abs a > abs b then a else b
-    let angle = if magnitude > 0 then a - b else b - a
-    if angle >= 2 * abs magnitude then -magnitude, -angle else magnitude, angle
+    magnitude, (if magnitude > 0 then a - b else b - a)
 
 /// Reads the values of a residue as a decoder does.
 let private decodeResidue (residue: ResidueSetup) (reader: BitReader) =

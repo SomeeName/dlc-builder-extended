@@ -161,10 +161,7 @@ internal sealed class StereoCoupler
     private static (int Magnitude, int Angle) JoinLossless(int a, int b)
     {
         int magnitude = Math.Abs(a) > Math.Abs(b) ? a : b;
-        int angle = magnitude > 0 ? a - b : b - a;
-
-        // Two pairs mean the same here; the encoder always uses the other one.
-        return angle >= Math.Abs(magnitude) * 2 ? (-magnitude, -angle) : (magnitude, angle);
+        return (magnitude, magnitude > 0 ? a - b : b - a);
     }
 
     /// <summary>Joins two signed energies. Opposite signs take a part of the smaller one away.</summary>
