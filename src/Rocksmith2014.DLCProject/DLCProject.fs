@@ -271,34 +271,37 @@ module DLCProject =
         else
             Path.Combine(baseDir, fileName)
 
-    /// Converts the paths in the project to absolute paths.
-    let toAbsolutePaths (baseDir: string) (project: DLCProject) =
-        let abs = toAbsolutePath baseDir
+    /// Changes all paths in the project with the given function.
+    let mapPaths (map: string -> string) (project: DLCProject) =
         let arrangements =
             project.Arrangements
             |> List.map (function
                 | Instrumental i ->
                     { i with
-                        XmlPath = abs i.XmlPath
-                        CustomAudio = Option.map (fun x -> { x with Path = abs x.Path }) i.CustomAudio }
+                        XmlPath = map i.XmlPath
+                        CustomAudio = Option.map (fun x -> { x with Path = map x.Path }) i.CustomAudio }
                     |> Instrumental
                 | Vocals v ->
                     { v with
-                        XmlPath = abs v.XmlPath
-                        CustomFont = Option.map abs v.CustomFont }
+                        XmlPath = map v.XmlPath
+                        CustomFont = Option.map map v.CustomFont }
                     |> Vocals
                 | Showlights s ->
-                    Showlights { s with XmlPath = abs s.XmlPath })
+                    Showlights { s with XmlPath = map s.XmlPath })
 
         { project with
             Arrangements = arrangements
-            AlbumArtFile = abs project.AlbumArtFile
+            AlbumArtFile = map project.AlbumArtFile
             AudioFile =
                 { project.AudioFile with
-                    Path = abs project.AudioFile.Path }
+                    Path = map project.AudioFile.Path }
             AudioPreviewFile =
                 { project.AudioPreviewFile with
-                    Path = abs project.AudioPreviewFile.Path } }
+                    Path = map project.AudioPreviewFile.Path } }
+
+    /// Converts the paths in the project to absolute paths.
+    let toAbsolutePaths (baseDir: string) (project: DLCProject) =
+        mapPaths (toAbsolutePath baseDir) project
 
     let private toRelativePath (relativeTo: string) (path: string) =
         if String.IsNullOrWhiteSpace(path) then
@@ -308,33 +311,7 @@ module DLCProject =
 
     /// Converts the paths in the project relative to the given path.
     let toRelativePaths (path: string) (project: DLCProject) =
-        let rel = toRelativePath path
-
-        let arrangements =
-            project.Arrangements
-            |> List.map (function
-                | Instrumental i ->
-                    { i with
-                        XmlPath = rel i.XmlPath
-                        CustomAudio = Option.map (fun x -> { x with Path = rel x.Path }) i.CustomAudio }
-                    |> Instrumental
-                | Vocals v ->
-                    { v with
-                        XmlPath = rel v.XmlPath
-                        CustomFont = Option.map rel v.CustomFont }
-                    |> Vocals
-                | Showlights s ->
-                    Showlights { s with XmlPath = rel s.XmlPath })
-
-        { project with
-            Arrangements = arrangements
-            AlbumArtFile = rel project.AlbumArtFile
-            AudioFile =
-                { project.AudioFile with
-                    Path = rel project.AudioFile.Path }
-            AudioPreviewFile =
-                { project.AudioPreviewFile with
-                    Path = rel project.AudioPreviewFile.Path } }
+        mapPaths (toRelativePath path) project
 
     /// A project saved by an older version can have an extended range bass without a string count.
     /// Its tuning can be wrong as well, so everything is read from the XML file.

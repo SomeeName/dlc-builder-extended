@@ -6,6 +6,7 @@
 - Wem files can now be created without Wwise. If Wwise is not installed, DLC Builder uses its own encoder and tells you about it once. You can also select it in the configuration under "Create Wem Files With". Wwise is still the default.
 - "Apply Improvements" removed muted strings only from the first chord of each shape. Now it does it for all of them.
 - Downloading an update or the tone collection now ends with an error if the connection stops, instead of waiting forever.
+- If you save a project while quick editing a PSARC, its files are now copied into a folder next to it. Before, they were deleted when you closed the program.
 
 ## 3.6.0 (Released 2026-12-26)
 

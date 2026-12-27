@@ -48,6 +48,7 @@
     <Compile Include="ProjectImport.fs" />
     <Compile Include="StateTypes.fs" />
     <Compile Include="StateUtils.fs" />
+    <Compile Include="QuickEditFiles.fs" />
     <Compile Include="EditFunctions.fs" />
     <Compile Include="Building\BuildValidator.fs" />
     <Compile Include="Building\BuildConfig.fs" />
