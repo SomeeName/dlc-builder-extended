@@ -154,8 +154,10 @@
 </header>
 <h2 id="system-requirements">System Requirements</h2>
 <p>See <a href="https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md">.NET 10 Supported OS versions</a>. Older OSes may or may not work.</p>
+<h2 id="wem-files">Wem Files</h2>
+<p>Audio files are converted to wem with Wwise. If Wwise is not installed, the built-in encoder is used instead. You can also select the built-in encoder in the configuration.</p>
 <h2 id="wwise">Wwise</h2>
-<p>Converting audio files to wem requires Wwise 2019, 2021, 2022 or 2023 to be installed.</p>
+<p>Wwise 2019, 2021, 2022 and 2023 are supported.</p>
 <p>During the installation, check only “Authoring” in Packages and leave all Deployment Platforms and Plug-ins unchecked (unless you need them for something else).</p>
 <p><strong>After the installation, you may need to run Wwise once, otherwise the automatic conversion may not work.</strong></p>
 <p>On Windows the program will try to find the Wwise installation automatically using the WWISEROOT environment variable, which can be set from the Wwise Launcher, or from the default installation path in Program Files. You can also manually set the Wwise console executable path in the configuration.</p>
@@ -314,5 +316,6 @@
 <li><a href="https://github.com/hcs64/ww2ogg">ww2ogg</a></li>
 <li><a href="https://github.com/jonboydell/revorb-nix">revorb</a></li>
 </ul>
+<p>The built-in wem encoder is based on the work of others. Their licences are in the file <code>THIRD-PARTY.txt</code> in the program folder.</p>
 </body>
 </html>

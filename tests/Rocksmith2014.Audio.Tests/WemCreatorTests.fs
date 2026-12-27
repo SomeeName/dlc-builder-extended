@@ -101,6 +101,22 @@ let tests =
                 })
         }
 
+        testAsync "Many files can be converted at the same time" {
+            do! withTempDirectory (fun dir ->
+                async {
+                    let sources =
+                        Array.init 6 (fun number ->
+                            let source = Path.Combine(dir, $"{number}.wav")
+                            File.Copy(TestFiles.WaveFile, source)
+                            source)
+
+                    let! _ = sources |> Array.map (convertToWem BuiltInEncoder None) |> Async.Parallel
+
+                    let results = sources |> Array.map (fun source -> File.ReadAllBytes(Path.ChangeExtension(source, "wem")))
+                    Expect.allEqual results results[0] "All files are the same"
+                })
+        }
+
         testAsync "Wwise is used if it is selected" {
             do! withTempDirectory (fun dir ->
                 async {

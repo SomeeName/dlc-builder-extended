@@ -225,3 +225,5 @@ Since the Toolkit generates packages that work just fine, most of it probably do
 
 - [ww2ogg](https://github.com/hcs64/ww2ogg)
 - [revorb](https://github.com/jonboydell/revorb-nix)
+
+The built-in wem encoder is based on the work of others. Their licences are in the file `THIRD-PARTY.txt` in the program folder.
