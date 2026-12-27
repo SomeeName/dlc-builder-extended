@@ -5,10 +5,6 @@ internal sealed class BitReader(byte[] data, int start = 0)
 {
     private long _position = 8L * start;
 
-    public long Position => _position;
-
-    public bool AtEnd => _position >= 8L * data.Length;
-
     public uint Read(int bits)
     {
         if (_position + bits > 8L * data.Length)

@@ -43,6 +43,10 @@ The .NET libraries that the app is built on. They are based largely on the [Song
 
 Contains functionality for converting between wav, ogg and wem files, creating preview audio files and calculating volume values.
 
+### Audio.Wem
+
+Encodes wem files without Wwise.
+
 ### ChartProject
 
 Contains functionality for reading the project files of chart editors: .rscp from [Charter](https://github.com/Lordszynencja/Charter) and .dcproj.

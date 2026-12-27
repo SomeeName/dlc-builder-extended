@@ -2,12 +2,16 @@ module Rocksmith2014.Audio.WemCreator
 
 open System
 open System.IO
+open System.Threading
 open Rocksmith2014.Audio.Wem
 
 /// The program that creates the wem files.
 type WemEncoderType =
     | WwiseEncoder
     | BuiltInEncoder
+
+/// A long song needs more than 1 GB of memory in the built-in encoder, so only two are converted at the same time.
+let private encoderLimit = new SemaphoreSlim(2)
 
 /// Tells whether the built-in encoder has to replace Wwise, because Wwise cannot be found.
 let isWwiseMissing (encoder: WemEncoderType) (wwiseConsolePath: string option) =
@@ -35,8 +39,8 @@ let private encode (sourcePath: string) =
         let wave = readAsWave sourcePath
         WemEncoder.EncodeWav(ReadOnlySpan wave)
     with
-    // Missing or locked files are not a matter of the format
-    | ex when not (ex :? IOException || ex :? UnauthorizedAccessException) ->
+    // Missing or locked files and too little memory are not a matter of the format
+    | ex when not (ex :? IOException || ex :? UnauthorizedAccessException || ex :? OutOfMemoryException) ->
         let message =
             $"The built-in encoder can't convert the file \"%s{Path.GetFileName(sourcePath)}\".\n"
             + $"%s{ex.Message}\n\n"
@@ -56,7 +60,12 @@ let convertToWem (encoder: WemEncoderType) (wwiseConsolePath: string option) (so
         | WwiseEncoder when not (isWwiseMissing encoder wwiseConsolePath) ->
             return! Wwise.convertToWem wwiseConsolePath sourcePath
         | _ ->
-            let wem = encode sourcePath
-            Utils.replaceFile (Path.ChangeExtension(sourcePath, "wem")) (fun path -> File.WriteAllBytes(path, wem))
-            return [| sourcePath |]
+            do! encoderLimit.WaitAsync() |> Async.AwaitTask
+
+            try
+                let wem = encode sourcePath
+                Utils.replaceFile (Path.ChangeExtension(sourcePath, "wem")) (fun path -> File.WriteAllBytes(path, wem))
+                return [| sourcePath |]
+            finally
+                encoderLimit.Release() |> ignore
     }
