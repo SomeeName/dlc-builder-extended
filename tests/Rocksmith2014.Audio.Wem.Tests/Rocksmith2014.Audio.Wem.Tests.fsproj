@@ -17,6 +17,7 @@
     <Compile Include="StereoMixerTests.fs" />
     <Compile Include="ResamplerTests.fs" />
     <Compile Include="TransformTests.fs" />
+    <Compile Include="BlockPlannerTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
