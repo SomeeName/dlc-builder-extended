@@ -16,6 +16,7 @@ let runtime =
 let runTest (projectPath: string) =
     let rid =
         if projectPath.EndsWith("Audio.Tests.fsproj") ||
+           projectPath.EndsWith("Audio.Wem.Tests.fsproj") ||
            projectPath.EndsWith("DLCProject.Tests.fsproj")
         then
             $" --runtime %s{runtime}"

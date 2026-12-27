@@ -24,6 +24,12 @@ let private formatContent (tag: int) (channels: int) (sampleRate: int) (bits: in
 
 let format tag channels sampleRate bits = chunk "fmt " (formatContent tag channels sampleRate bits)
 
+/// 24-bit stereo with an unused byte after each value.
+let unpackedFormat =
+    let content = formatContent 1 2 48000 24
+    content[12] <- 8uy
+    chunk "fmt " content
+
 let extensibleFormat channels sampleRate (bits: int) (mask: int) =
     chunk "fmt " (Array.concat [ formatContent 0xFFFE channels sampleRate bits
                                  BitConverter.GetBytes 22us
