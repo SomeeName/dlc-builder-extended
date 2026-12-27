@@ -2,7 +2,7 @@
 
 | Work | Used for | Licence |
 |---|---|---|
-| [libvorbis](https://xiph.org/vorbis/) and [aoTuV beta 6.03](https://ao-yumi.github.io/aotuv_web/) | `Analysis/Mdct.cs`, `Analysis/RealFft.cs` and the values in `Tables/EncoderTables.bin` | BSD style |
+| [libvorbis](https://xiph.org/vorbis/) and [aoTuV beta 6.03](https://ao-yumi.github.io/aotuv_web/) | the code in `Analysis/` except the resampler, the mixer and the input filter, and the values in `Tables/EncoderTables.bin` | BSD style |
 | [libsamplerate](https://github.com/libsndfile/libsamplerate) | `Analysis/Resampler.cs` and its filter table `Tables/Resampler.bin` (the medium sinc converter) | BSD 2-clause |
 
 `Tables/generate_tables.py` calculates `EncoderTables.bin` from the source code of
