@@ -46,6 +46,7 @@ let transformTests =
 
                 expectClose 1e-5 (slowMdct input) output
 
+        for size in [ 128; 256; 512; 2048 ] do
             testCase $"FFT with {size} samples gives the values of the formula" <| fun _ ->
                 let data = createNoise size
                 let expected = slowFft data

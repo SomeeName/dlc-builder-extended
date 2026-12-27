@@ -11,7 +11,8 @@
 ## libvorbis and aoTuV
 
 ```
-Copyright (c) 2002-2008 Xiph.org Foundation
+aoTuV - Copyright (c) 2003-2021 Aoyumi
+Copyright (c) 2002-2020 Xiph.org Foundation
 
 Redistribution and use in source and binary forms, with or without
 modification, are permitted provided that the following conditions
