@@ -37,6 +37,18 @@ let blockPlannerTests =
             Expect.exists blocks (fun block -> block.Kind = BlockKind.Transition) "Long blocks next to short ones are marked"
             Expect.exists blocks (fun block -> block.Kind = BlockKind.Long) "The rest is long"
 
+        testCase "Blocks are short where a sound stops suddenly" <| fun _ ->
+            let position = 20000
+            // Noise has no click at its end, unlike a tone
+            let random = Random 1
+            let sound = Array.init 48000 (fun i -> if i < position then random.NextSingle() - 0.5f else 0f)
+            let _, blocks = plan sound
+
+            Expect.exists
+                blocks
+                (fun block -> not block.IsLong && abs (center block - BlockPlanner.Lead - position) < Block.ShortSize)
+                "There are short blocks at the end of the sound"
+
         for frames in [ 1; 32; 33; 1000; 20000; 48000 ] do
             testCase $"Blocks cover the whole sound without gaps ({frames} samples)" <| fun _ ->
                 let pcm, blocks = plan (createClick frames (frames / 2))
@@ -45,6 +57,11 @@ let blockPlannerTests =
                     Expect.equal (center next) (center block + (block.Size + next.Size) / 4) "Next block follows directly"
                     Expect.equal next.PreviousIsLong block.IsLong "Block knows the one before"
                     Expect.equal block.NextIsLong next.IsLong "Block knows the one after"
+
+                for block in blocks do
+                    if block.IsLong then
+                        let expected = if block.PreviousIsLong && block.NextIsLong then BlockKind.Long else BlockKind.Transition
+                        Expect.equal block.Kind expected "Long blocks next to a short one are marked"
 
                 Expect.equal (center blocks.Head) BlockPlanner.Lead "First block is at the start"
                 Expect.isGreaterThanOrEqual (center (List.last blocks)) (BlockPlanner.Lead + frames) "Last block is at the end"

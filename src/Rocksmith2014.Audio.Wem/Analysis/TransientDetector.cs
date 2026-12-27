@@ -19,7 +19,6 @@ internal sealed class TransientDetector
     private const int HistoryLength = 17;
 
     private const float MinimumEnergy = -80f;
-    private const float StretchPenalty = 0f;
     private const float AttackThresholdLow = 12f;
     private const float AttackThreshold = 10f;
 
@@ -109,7 +108,6 @@ internal sealed class TransientDetector
     private int CompareBands(ChannelState state, ReadOnlySpan<float> levels, int stretch)
     {
         int range = Math.Max(MinStretch, stretch / 2);
-        float penalty = Math.Clamp(StretchPenalty - (stretch / 2 - MinStretch), 0f, StretchPenalty);
         int flags = 0;
         int now = state.HistoryIndex;
         for (int band = 0; band < BandStart.Length; band++)
@@ -135,9 +133,9 @@ internal sealed class TransientDetector
 
             history[now] = level;
 
-            if (newMax - oldMax > (band == 0 ? AttackThresholdLow : AttackThreshold) + penalty)
+            if (newMax - oldMax > (band == 0 ? AttackThresholdLow : AttackThreshold))
                 flags |= Attack;
-            if (newMin - oldMin < ReleaseThresholds[band] - penalty)
+            if (newMin - oldMin < ReleaseThresholds[band])
                 flags |= Release;
         }
 

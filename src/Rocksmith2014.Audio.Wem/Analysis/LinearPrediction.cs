@@ -1,6 +1,9 @@
 namespace Rocksmith2014.Audio.Wem.Analysis;
 
-/// <summary>Continues a signal from its past samples. Used for the space before the first and after the last sample.</summary>
+/// <summary>
+/// Continues a signal from its past samples (lpc.c of libvorbis). Used for the space before the first and after the
+/// last sample.
+/// </summary>
 internal static class LinearPrediction
 {
     public static float[] Coefficients(ReadOnlySpan<float> data, int order)
