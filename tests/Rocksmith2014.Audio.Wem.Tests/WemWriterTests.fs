@@ -46,6 +46,9 @@ let wemWriterTests =
             Expect.equal (int32At 0x28 file) 3 "Channel mask is left and right"
             Expect.equal (int32At 0x2C file) 30000 "Length is correct"
             Expect.equal (uint16At 0x3A file) (30 * 1024 - 30000) "Number of extra samples is correct"
+            Expect.equal (uint16At 0x46 file) (30 * 1024 - 30000) "Number of extra samples is repeated"
+            Expect.equal (int32At 0x48 file) 16080 "Memory for the 32-bit decoder is correct"
+            Expect.equal (int32At 0x4C file) 16560 "Memory for the 64-bit decoder is correct"
             // FNV-1 of the bytes 1, 2, 3
             Expect.equal (int32At 0x50 file) 0x22AE7A2B "Hash of the setup is correct"
             Expect.equal file[0x54] 8uy "Short blocks have 2^8 samples"
@@ -59,6 +62,7 @@ let wemWriterTests =
             Expect.equal file[0x56..0x59] "data"B "Data chunk follows the format"
             Expect.equal (int32At 0x5A file) (file.Length - DataStart) "Data size is correct"
             Expect.equal (int32At 0x34 file) (file.Length - DataStart - seekSize) "Audio size is correct"
+            Expect.equal (int32At 0x1C file) (int32At 0x34 file * 48000 / 102400) "Average number of bytes per second is correct"
             Expect.equal (int32At 0x30 file) (2 + setup.Length) "Size of the setup is correct"
             Expect.equal (int32At 0x40 file) (seekSize + int32At 0x30 file) "Start of the audio packets is correct"
             Expect.equal (uint16At 0x44 file) 16 "Size of the largest packet is correct"
