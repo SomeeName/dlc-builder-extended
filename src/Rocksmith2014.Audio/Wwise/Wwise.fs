@@ -28,6 +28,17 @@ let getCLIPath () =
 
     cliPath
 
+/// Tells whether the Wwise console can be found, either at the given path or automatically.
+let isInstalled (cliPath: string option) =
+    match cliPath with
+    | Some path ->
+        File.Exists(path)
+    | None ->
+        try
+            getCLIPath () |> File.Exists
+        with _ ->
+            false
+
 /// Returns a path to an empty temporary directory.
 let private getTempDirectory () =
     let dir = Path.Combine(Path.GetTempPath(), Guid.NewGuid().ToString())
@@ -74,8 +85,9 @@ let private copyWemFile (destPath: string) (templateDir: string) =
     |> Seq.tryHead
     |> function
         | Some convertedFile ->
-            File.Copy(convertedFile, destPath, overwrite = true)
-            fixHeader destPath
+            Utils.replaceFile destPath (fun path ->
+                File.Copy(convertedFile, path)
+                fixHeader path)
         | None ->
             failwith "Could not find converted Wwise audio file."
 

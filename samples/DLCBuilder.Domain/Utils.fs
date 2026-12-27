@@ -130,11 +130,11 @@ let addDescriptors (tone: Tone) =
         NameSeparator = Tone.DefaultNameSeparator }
 
 /// Converts the project's audio and preview audio files to wem.
-let convertAudio (cliPath: string option) (project: DLCProject) : Async<string array> =
+let convertAudio (encoder: WemCreator.WemEncoderType) (wwiseConsolePath: string option) (project: DLCProject) : Async<string array> =
     async {
         let files = [| project.AudioFile.Path; project.AudioPreviewFile.Path |]
         do! files
-            |> Array.map (Wwise.convertToWem cliPath)
+            |> Array.map (WemCreator.convertToWem encoder wwiseConsolePath)
             |> Async.Parallel
             |> Async.Ignore
 

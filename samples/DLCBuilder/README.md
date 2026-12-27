@@ -2,9 +2,13 @@
 
 See [.NET 10 Supported OS versions](https://github.com/dotnet/core/blob/main/release-notes/10.0/supported-os.md). Older OSes may or may not work.
 
+## Wem Files
+
+Audio files are converted to wem with Wwise. If Wwise is not installed, the built-in encoder is used instead. You can also select the built-in encoder in the configuration.
+
 ## Wwise
 
-Converting audio files to wem requires Wwise 2019, 2021, 2022 or 2023 to be installed.
+Wwise 2019, 2021, 2022 and 2023 are supported.
 
 During the installation, check only "Authoring" in Packages and leave all Deployment Platforms and Plug-ins unchecked (unless you need them for something else).
 

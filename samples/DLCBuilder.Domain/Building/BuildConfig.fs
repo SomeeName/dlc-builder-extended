@@ -6,12 +6,16 @@ open Rocksmith2014.DD
 open Rocksmith2014.DLCProject
 open Rocksmith2014.DLCProject.PackageBuilder
 
+/// Returns the audio files that have to be converted to wem before the build.
+let getFilesToConvert project =
+    DLCProject.getFilesThatNeedConverting (TimeSpan.FromSeconds(3.0)) project
+
 /// Creates a build configuration data structure.
 let create buildType config directoryForPhraseLevels project platforms =
     let convTask =
         let tasks =
-            DLCProject.getFilesThatNeedConverting (TimeSpan.FromSeconds(3.0)) project
-            |> Seq.map (Wwise.convertToWem config.WwiseConsolePath)
+            getFilesToConvert project
+            |> Seq.map (WemCreator.convertToWem config.WemEncoder config.WwiseConsolePath)
 
         Async.Parallel(tasks, maxDegreeOfParallelism = 2)
         |> Async.Ignore

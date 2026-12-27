@@ -53,6 +53,9 @@
     <Content Include="..\..\LICENSE" Link="LICENSE.txt">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
+    <Content Include="..\..\src\Rocksmith2014.Audio.Wem\THIRD-PARTY.md" Link="THIRD-PARTY.txt">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
+    </Content>
     <Content Include="ReadMe.html">
       <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
     </Content>
@@ -108,6 +111,7 @@
     <Compile Include="Modals\InstrumentalXmlDetails.fs" />
     <Compile Include="Modals\ProfileCleanerModal.fs" />
     <Compile Include="Modals\UpdateInfoMessage.fs" />
+    <Compile Include="Modals\WwiseNotFoundNotice.fs" />
     <Compile Include="Views\Templates.fs" />
     <Compile Include="Views\AudioControls.fs" />
     <Compile Include="Views\ProjectDetails.fs" />

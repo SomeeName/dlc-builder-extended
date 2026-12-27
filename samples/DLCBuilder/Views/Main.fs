@@ -363,6 +363,8 @@ let private modal state dispatch =
         InstrumentalXmlDetails.view state dispatch fileName xml
     | ProfileCleaner ->
         ProfileCleanerModal.view dispatch state
+    | WwiseNotFoundNotice ->
+        WwiseNotFoundNotice.view dispatch
 
 let private statusMessageContents dispatch = function
     | TaskWithProgress (task, progress) ->

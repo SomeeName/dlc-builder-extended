@@ -1,5 +1,6 @@
 namespace DLCBuilder
 
+open Rocksmith2014.Audio.WemCreator
 open Rocksmith2014.Common
 open Rocksmith2014.DLCProject
 open Rocksmith2014.DD
@@ -85,7 +86,9 @@ type Configuration =
       QuickEditOnPsarcDragAndDrop: bool
       PreviousOpenedProject: string
       Locale: Locale
+      WemEncoder: WemEncoderType
       WwiseConsolePath: string option
+      WwiseNotFoundNoticeShown: bool
       FontGeneratorPath: string option
       CustomAppId: AppId option
       BaseToneNamingScheme: BaseToneNamingScheme
@@ -121,7 +124,9 @@ type Configuration =
           LoadPreviousOpenedProject = false
           PreviousOpenedProject = String.Empty
           Locale = Locale.Default
+          WemEncoder = WwiseEncoder
           WwiseConsolePath = None
+          WwiseNotFoundNoticeShown = false
           FontGeneratorPath = None
           CustomAppId = None
           BaseToneNamingScheme = BaseToneNamingScheme.Default
@@ -209,7 +214,9 @@ module Configuration =
         member val QuickEditOnPsarcDragAndDrop: bool = Configuration.Default.QuickEditOnPsarcDragAndDrop with get, set
         member val PreviousOpenedProject: string = String.Empty with get, set
         member val Locale: string = Locale.Default.ShortName with get, set
+        member val WemEncoder: int = 0 with get, set
         member val WwiseConsolePath: string = String.Empty with get, set
+        member val WwiseNotFoundNoticeShown: bool = false with get, set
         member val FontGeneratorPath: string = String.Empty with get, set
         member val CustomAppId: string = String.Empty with get, set
         member val BaseToneNaming: int = 1 with get, set
@@ -245,6 +252,11 @@ module Configuration =
             | 1 -> Some ToOgg
             | 2 -> Some ToWav
             | _ -> None
+
+        let wemEncoder =
+            match dto.WemEncoder with
+            | 1 -> BuiltInEncoder
+            | _ -> WwiseEncoder
 
         let levelCountGeneration =
             match dto.DDLevelCountGeneration with
@@ -284,7 +296,9 @@ module Configuration =
           QuickEditOnPsarcDragAndDrop = dto.QuickEditOnPsarcDragAndDrop
           PreviousOpenedProject = dto.PreviousOpenedProject
           Locale = t.LocaleFromShortName dto.Locale
+          WemEncoder = wemEncoder
           WwiseConsolePath = Option.ofString dto.WwiseConsolePath
+          WwiseNotFoundNoticeShown = dto.WwiseNotFoundNoticeShown
           FontGeneratorPath = Option.ofString dto.FontGeneratorPath
           CustomAppId = AppId.ofString dto.CustomAppId
           BaseToneNamingScheme = baseToneNaming
@@ -298,6 +312,11 @@ module Configuration =
             | None -> 0
             | Some ToOgg -> 1
             | Some ToWav -> 2
+
+        let wemEncoder =
+            match config.WemEncoder with
+            | WwiseEncoder -> 0
+            | BuiltInEncoder -> 1
 
         let levelCountGeneration =
             match config.DDLevelCountGeneration with
@@ -343,7 +362,9 @@ module Configuration =
             QuickEditOnPsarcDragAndDrop = config.QuickEditOnPsarcDragAndDrop,
             PreviousOpenedProject = config.PreviousOpenedProject,
             SaveDebugFiles = config.SaveDebugFiles,
+            WemEncoder = wemEncoder,
             WwiseConsolePath = Option.toObj config.WwiseConsolePath,
+            WwiseNotFoundNoticeShown = config.WwiseNotFoundNoticeShown,
             FontGeneratorPath = Option.toObj config.FontGeneratorPath,
             CustomAppId = customAppId,
             BaseToneNaming = baseToneNaming,
@@ -351,24 +372,30 @@ module Configuration =
             PostReleaseBuildTasks = Array.map PostBuildCopyTaskDto.ofCopyTask config.PostReleaseBuildTasks
         )
 
-    /// Loads a configuration from the file defined in configFilePath.
-    let load (t: IStringLocalizer) =
+    /// Loads a configuration from the given file.
+    let loadFrom (path: string) (t: IStringLocalizer) =
         backgroundTask {
-            if not <| File.Exists(configFilePath) then
+            if not <| File.Exists(path) then
                 return Configuration.Default
             else
                 try
-                    use file = File.OpenRead(configFilePath)
+                    use file = File.OpenRead(path)
                     let! dto = JsonSerializer.DeserializeAsync<Dto>(file)
                     return fromDto t dto
                 with _ ->
                     return Configuration.Default
         }
 
-    /// Saves the configuration to the file defined in configFilePath.
-    let save (config: Configuration) =
+    /// Loads a configuration from the file defined in configFilePath.
+    let load (t: IStringLocalizer) = loadFrom configFilePath t
+
+    /// Saves the configuration to the given file.
+    let saveTo (path: string) (config: Configuration) =
         backgroundTask {
-            use file = File.Create(configFilePath)
+            use file = File.Create(path)
             let options = FSharpJsonOptions.Create(indent = true, ignoreNull = true)
             do! JsonSerializer.SerializeAsync(file, toDto config, options)
         }
+
+    /// Saves the configuration to the file defined in configFilePath.
+    let save (config: Configuration) = saveTo configFilePath config

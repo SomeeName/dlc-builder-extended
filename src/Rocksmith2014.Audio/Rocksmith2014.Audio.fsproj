@@ -55,6 +55,7 @@
     <EmbeddedResource Include="Wwise\wwise2023.zip" />
     <Compile Include="Wwise\WwiseFinder.fs" />
     <Compile Include="Wwise\Wwise.fs" />
+    <Compile Include="WemCreator.fs" />
     <Compile Include="Volume\SecondOrderIIRFilter.fs" />
     <Compile Include="Volume\LufsMeter.fs" />
     <Compile Include="Volume\Volume.fs" />
@@ -73,6 +74,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\Rocksmith2014.Audio.Wem\Rocksmith2014.Audio.Wem.csproj" />
     <ProjectReference Include="..\Rocksmith2014.Common\Rocksmith2014.Common.fsproj" />
   </ItemGroup>
 </Project>
