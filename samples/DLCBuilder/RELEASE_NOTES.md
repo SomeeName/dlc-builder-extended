@@ -1,12 +1,21 @@
-## x.x.x (Released 20xx-xx-xx)
+## 3.7.0 (Released 2026-12-27)
+
+**Wem files without Wwise**
+
+- DLC Builder can now create wem files by itself, so you don't have to install Wwise any more. The files are meant to be identical to those of Wwise.
+- Wwise is still the default. If it is not installed, DLC Builder uses its own encoder and tells you about it once. You can also select it in the configuration under "Create Wem Files With".
+
+**Fixes**
+
+- Fixed missing bits of sound with some .ogg files. The audio could get up to 0.2 seconds ahead of the notes by the end of a song. If you made a song from an .ogg file and the notes are late towards the end, delete its .wem files and build it again.
+- "Apply Improvements" removed muted strings only from the first chord of each shape. Now it does it for all of them.
+- If you save a project while quick editing a PSARC, its files are now copied into a folder next to it. Before, they were deleted when you closed the program.
+- Downloading an update or the tone collection now ends with an error if the connection stops, instead of waiting forever.
+
+**Other changes**
 
 - The program file is now called DLCBuilderExtended, so that it is not confused with the original DLC Builder. If you pinned the program to the taskbar, you have to pin it again.
-- Fixed missing bits of sound with some .ogg files. The audio could get up to 0.2 seconds ahead of the notes by the end of a song. If you made a song from an .ogg file and the notes are late towards the end, delete its .wem files and build it again.
 - Updated the libraries for the interface, audio, images and the tone collection. This fixes a possible crash and text fields that could forget their undo history.
-- Wem files can now be created without Wwise. If Wwise is not installed, DLC Builder uses its own encoder and tells you about it once. You can also select it in the configuration under "Create Wem Files With". Wwise is still the default.
-- "Apply Improvements" removed muted strings only from the first chord of each shape. Now it does it for all of them.
-- Downloading an update or the tone collection now ends with an error if the connection stops, instead of waiting forever.
-- If you save a project while quick editing a PSARC, its files are now copied into a folder next to it. Before, they were deleted when you closed the program.
 
 ## 3.6.0 (Released 2026-12-26)
 
