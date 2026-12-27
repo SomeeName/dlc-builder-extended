@@ -236,7 +236,7 @@
   "ReloadToneKeysMenuItem": "_Recargar claves de sonidos",
   "ReloadToneKeysToolTip": "Lee las claves de sonido del archivo XML del arreglo.",
   "WemEncoder": "Crear archivos wem con",
-  "WemEncoderHelp": "El programa que convierte los archivos de audio al formato wem que usa el juego.\n\nEl codificador integrado no necesita ningún otro programa. Admite archivos mono y estéreo.\n\nWwise se tiene que instalar por separado. Si no se encuentra, se usa el codificador integrado.",
+  "WemEncoderHelp": "El programa que convierte los archivos de audio al formato wem que usa el juego.\n\nEl codificador integrado no necesita ningún otro programa.\n\nWwise se tiene que instalar por separado. Si no se encuentra, se usa el codificador integrado.",
   "BuiltInEncoder": "Codificador integrado",
   "WwiseEncoder": "Wwise",
   "WwiseConsolePath": "Apicación de consola Wwise (2019 o superior)",

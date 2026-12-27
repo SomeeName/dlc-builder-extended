@@ -240,7 +240,7 @@
   "ReloadToneKeysMenuItem": "_Lue uudelleen soundiavaimet",
   "ReloadToneKeysToolTip": "Lukee soundien avaimet sovituksen XML-tiedostosta.",
   "WemEncoder": "Wem-tiedostojen luonti",
-  "WemEncoderHelp": "Ohjelma, jolla äänitiedostot muunnetaan pelin käyttämään wem-muotoon.\n\nSisäänrakennettu kooderi ei tarvitse muita ohjelmia. Se tukee mono- ja stereotiedostoja.\n\nWwise täytyy asentaa erikseen. Jos sitä ei löydy, käytetään sisäänrakennettua kooderia.",
+  "WemEncoderHelp": "Ohjelma, jolla äänitiedostot muunnetaan pelin käyttämään wem-muotoon.\n\nSisäänrakennettu kooderi ei tarvitse muita ohjelmia.\n\nWwise täytyy asentaa erikseen. Jos sitä ei löydy, käytetään sisäänrakennettua kooderia.",
   "BuiltInEncoder": "Sisäänrakennettu kooderi",
   "WwiseEncoder": "Wwise",
   "WwiseConsolePath": "Wwise konsolisovellus (2019 tai uudempi)",

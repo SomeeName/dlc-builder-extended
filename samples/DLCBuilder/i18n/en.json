@@ -240,7 +240,7 @@
   "ReloadToneKeysMenuItem": "_Reload Tone Keys",
   "ReloadToneKeysToolTip": "Reads the tone keys from the arrangement's XML file.",
   "WemEncoder": "Create Wem Files With",
-  "WemEncoderHelp": "The program that converts audio files into the wem format used by the game.\n\nThe built-in encoder needs no other program. It supports mono and stereo files.\n\nWwise has to be installed separately. If it is not found, the built-in encoder is used instead.",
+  "WemEncoderHelp": "The program that converts audio files into the wem format used by the game.\n\nThe built-in encoder needs no other program.\n\nWwise has to be installed separately. If it is not found, the built-in encoder is used instead.",
   "BuiltInEncoder": "Built-in encoder",
   "WwiseEncoder": "Wwise",
   "WwiseConsolePath": "Wwise Console Application (2019 or newer)",

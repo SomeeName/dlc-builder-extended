@@ -240,7 +240,7 @@
   "ReloadToneKeysMenuItem": "トーンキーをリロード",
   "ReloadToneKeysToolTip": "トーンキーをアレンジのXMLファイルから読み込みます。",
   "WemEncoder": "WEMファイルの作成方法",
-  "WemEncoderHelp": "オーディオファイルをゲームが使うWEMフォーマットに変換するプログラム。\n\n内蔵エンコーダーは他のプログラムを必要としません。モノラルとステレオのファイルに対応しています。\n\nWwiseは別途インストールが必要です。見つからない場合は内蔵エンコーダーを使用します。",
+  "WemEncoderHelp": "オーディオファイルをゲームが使うWEMフォーマットに変換するプログラム。\n\n内蔵エンコーダーは他のプログラムを必要としません。\n\nWwiseは別途インストールが必要です。見つからない場合は内蔵エンコーダーを使用します。",
   "BuiltInEncoder": "内蔵エンコーダー",
   "WwiseEncoder": "Wwise",
   "WwiseConsolePath": "Wwiseコンソールアプリケーション(2019もしくはもっと新しい)",

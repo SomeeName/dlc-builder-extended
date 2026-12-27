@@ -4,6 +4,8 @@ open DLCBuilder
 open Elmish
 open Expecto
 open Rocksmith2014.Audio.WemCreator
+open Rocksmith2014.Common
+open Rocksmith2014.DLCProject
 open System
 open System.IO
 
@@ -83,6 +85,38 @@ let tests =
 
             Expect.equal first.Modal WwiseNotFoundNotice "Notice was shown"
             Expect.equal second.Modal NoModal "Notice was not shown again"
+
+        testCase "Notice about missing Wwise is shown when files are converted" <| fun _ ->
+            let audio = { AudioFile.Empty with Path = Path.GetTempFileName() }
+            let instrumental = { testLead with CustomAudio = Some audio }
+
+            let state =
+                { initialState with
+                    Config.WwiseConsolePath = Some "does_not_exist"
+                    Project.AudioFile = audio
+                    Project.AudioPreviewFile = audio
+                    Project.Arrangements = [ Instrumental instrumental ]
+                    SelectedArrangementIndex = 0 }
+
+            for message in [ ConvertToWem
+                             ConvertToWemCustom
+                             ToolsMsg(ConvertAudioToWem [| audio.Path |]) ] do
+                let newState, _ = Main.update message state
+
+                Expect.equal newState.Modal WwiseNotFoundNotice $"Notice was shown for {message}"
+
+            File.Delete audio.Path
+
+        testCase "Notice about missing Wwise is shown again if an error took its place" <| fun _ ->
+            let state =
+                { initialState with Config.WwiseConsolePath = Some "does_not_exist" }
+                |> StateUtils.showWwiseNoticeOnce
+
+            let withError = StateUtils.showModal state (ErrorMessage("Error", None))
+            let next = StateUtils.showWwiseNoticeOnce { withError with Modal = NoModal }
+
+            Expect.equal withError.Modal (ErrorMessage("Error", None)) "Error was shown"
+            Expect.equal next.Modal WwiseNotFoundNotice "Notice was shown again"
 
         testCase "Notice about missing Wwise is not shown if the built-in encoder is selected" <| fun _ ->
             let state =

@@ -324,7 +324,15 @@ let showModal state modal =
         | _ ->
             modal
 
-    { state with Modal = newModal }
+    let config =
+        match state.Modal, modal with
+        | WwiseNotFoundNotice, ErrorMessage _ ->
+            // An error took the place of the notice, so show it again next time
+            { state.Config with WwiseNotFoundNoticeShown = false }
+        | _ ->
+            state.Config
+
+    { state with Modal = newModal; Config = config }
 
 /// Tells the user, but only once, that the built-in encoder is used because Wwise cannot be found.
 let showWwiseNoticeOnce state =

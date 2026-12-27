@@ -236,7 +236,7 @@
   "ReloadToneKeysMenuItem": "重新加载音色键 (_R)",
   "ReloadToneKeysToolTip": "从编排的 XML 文件中读取音色键。",
   "WemEncoder": "wem 文件的创建方式",
-  "WemEncoderHelp": "将音频文件转换为游戏使用的 wem 格式的程序。\n\n内置编码器不需要其他程序，支持单声道和立体声文件。\n\nWwise 需要单独安装。如果找不到，则使用内置编码器。",
+  "WemEncoderHelp": "将音频文件转换为游戏使用的 wem 格式的程序。\n\n内置编码器不需要其他程序。\n\nWwise 需要单独安装。如果找不到，则使用内置编码器。",
   "BuiltInEncoder": "内置编码器",
   "WwiseEncoder": "Wwise",
   "WwiseConsolePath": "Wwise 控制台程序（2019 或更新）",
