@@ -13,6 +13,7 @@
   <ItemGroup>
     <Compile Include="WavFile.fs" />
     <Compile Include="WavReaderTests.fs" />
+    <Compile Include="WemWriterTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
