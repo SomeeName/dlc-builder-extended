@@ -1,21 +1,15 @@
 ## 3.7.0 (Released 2026-12-27)
 
-**Wem files without Wwise**
+You don't need Wwise anymore to make wem files, DLC Builder can do it by itself now. If you have Wwise installed it still uses that, but you can switch in the settings under "Create Wem Files With".
 
-- DLC Builder can now create wem files by itself, so you don't have to install Wwise any more. The files are meant to be identical to those of Wwise.
-- Wwise is still the default. If it is not installed, DLC Builder uses its own encoder and tells you about it once. You can also select it in the configuration under "Create Wem Files With".
+Fixed:
+- Some .ogg files lost tiny bits of sound, so the song could be up to 0.2 seconds off by the end. If your notes are late at the end of a song you made from an .ogg, delete the .wem files and build it again.
+- "Apply Improvements" only removed muted strings from the first chord of each shape, now it does all of them.
+- If you saved a project from quick edit, its files were gone after closing the program. They now get copied into a folder next to the project.
+- Downloads could hang forever when the connection dropped. Now you get an error.
+- A possible crash, and text fields that sometimes forgot their undo history.
 
-**Fixes**
-
-- Fixed missing bits of sound with some .ogg files. The audio could get up to 0.2 seconds ahead of the notes by the end of a song. If you made a song from an .ogg file and the notes are late towards the end, delete its .wem files and build it again.
-- "Apply Improvements" removed muted strings only from the first chord of each shape. Now it does it for all of them.
-- If you save a project while quick editing a PSARC, its files are now copied into a folder next to it. Before, they were deleted when you closed the program.
-- Downloading an update or the tone collection now ends with an error if the connection stops, instead of waiting forever.
-
-**Other changes**
-
-- The program file is now called DLCBuilderExtended, so that it is not confused with the original DLC Builder. If you pinned the program to the taskbar, you have to pin it again.
-- Updated the libraries for the interface, audio, images and the tone collection. This fixes a possible crash and text fields that could forget their undo history.
+The program is now called DLCBuilderExtended.exe so you don't mix it up with the original. If you had it pinned to the taskbar you need to pin it again.
 
 ## 3.6.0 (Released 2026-12-26)
 
