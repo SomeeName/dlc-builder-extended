@@ -360,6 +360,7 @@ let showDialog (window: Window) (dialogType: Dialog) (state: State) : Cmd<Msg> =
 
             let initialDir =
                 openProjectPath
+                |> Option.orElse (state.QuickEditData |> Option.map _.PsarcPath)
                 |> Option.orElse (project.Arrangements |> List.tryHead |> Option.map Arrangement.getFile)
                 |> Option.orElse (project.AudioFile.Path |> Option.ofString)
                 |> Option.orElse (project.AlbumArtFile |> Option.ofString)

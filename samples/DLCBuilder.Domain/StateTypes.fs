@@ -288,6 +288,7 @@ type Msg =
     | ProjectSaveOrSaveAs
     | SaveProjectAs
     | SaveProject of fileName: string
+    | QuickEditFilesCopied of tempDirectory: string * newDirectory: string * projectFile: string
     | ProjectSaved of targetFile: string
     | AutoSaveProject
     | OpenProjectFolder

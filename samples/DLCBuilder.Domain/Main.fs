@@ -743,6 +743,24 @@ let update (msg: Msg) (state: State) =
     | SaveProjectAs ->
         state, Cmd.ofMsg (Dialog.SaveProjectAs |> ShowDialog)
 
+    | SaveProject targetPath when QuickEditFiles.needCopying state ->
+        let tempDirectory = state.QuickEditData.Value.TempDirectory
+
+        let task () =
+            backgroundTask { return QuickEditFiles.copy tempDirectory targetPath }
+
+        state,
+        Cmd.OfTask.either task () (fun newDirectory -> QuickEditFilesCopied(tempDirectory, newDirectory, targetPath)) ErrorOccurred
+
+    | QuickEditFilesCopied (tempDirectory, newDirectory, projectFile) ->
+        match state.QuickEditData with
+        | Some data when data.TempDirectory = tempDirectory ->
+            { state with Project = QuickEditFiles.changeDirectory tempDirectory newDirectory project },
+            Cmd.ofMsg (SaveProject projectFile)
+        | _ ->
+            // Another project was opened in the meantime
+            state, Cmd.none
+
     | SaveProject targetPath ->
         let task () =
             task {
