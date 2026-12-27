@@ -21,6 +21,7 @@
     <Compile Include="VorbisSetupTests.fs" />
     <Compile Include="PacketTests.fs" />
     <Compile Include="MaskTests.fs" />
+    <Compile Include="BlockAnalyzerTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
