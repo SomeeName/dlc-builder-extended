@@ -19,6 +19,7 @@
     <Compile Include="TransformTests.fs" />
     <Compile Include="BlockPlannerTests.fs" />
     <Compile Include="VorbisSetupTests.fs" />
+    <Compile Include="PacketTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
