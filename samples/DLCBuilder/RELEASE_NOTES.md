@@ -4,6 +4,7 @@
 - Fixed missing bits of sound with some .ogg files. The audio could get up to 0.2 seconds ahead of the notes by the end of a song. If you made a song from an .ogg file and the notes are late towards the end, delete its .wem files and build it again.
 - Updated the libraries for the interface, audio, images and the tone collection. This fixes a possible crash and text fields that could forget their undo history.
 - Wem files can now be created without Wwise. If Wwise is not installed, DLC Builder uses its own encoder and tells you about it once. You can also select it in the configuration under "Create Wem Files With". Wwise is still the default.
+- "Apply Improvements" removed muted strings only from the first chord of each shape. Now it does it for all of them.
 
 ## 3.6.0 (Released 2026-12-26)
 

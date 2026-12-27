@@ -1,6 +1,5 @@
 module Rocksmith2014.XML.Processing.BasicFixes
 
-open System.Collections.Generic
 open System.Text.RegularExpressions
 open Rocksmith2014.XML
 
@@ -97,13 +96,11 @@ let removeOverlappingBendValues (arrangement: InstrumentalArrangement) =
 
 // Removes fret-hand-muted notes from chords that also contain normal notes.
 let removeMutedNotesFromChords (arrangement: InstrumentalArrangement) =
-    let fixedChordTemplates = HashSet<int16>()
-
     arrangement.Levels
     |> ResizeArray.iter (fun level ->
         level.Chords
         |> ResizeArray.iter (fun chord ->
-            if fixedChordTemplates.Contains(chord.ChordId) |> not && chord.HasChordNotes && not chord.IsFretHandMute then
+            if chord.HasChordNotes && not chord.IsFretHandMute then
                 let mutedNotes =
                     chord.ChordNotes.FindAll(fun n -> n.IsFretHandMute)
 
@@ -122,8 +119,6 @@ let removeMutedNotesFromChords (arrangement: InstrumentalArrangement) =
                                 template.Frets[i] <- -1y
                                 template.Fingers[i] <- -1y)
                     )
-
-                    fixedChordTemplates.Add(chord.ChordId) |> ignore
         )
     )
 
