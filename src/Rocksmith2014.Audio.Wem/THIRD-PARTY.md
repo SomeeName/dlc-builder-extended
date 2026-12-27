@@ -13,6 +13,14 @@
 [aoTuV beta 6.03](https://github.com/AO-Yumi/vorbis_aotuv). The setup packet also needs the numbers of the codebooks, which
 it looks up in `packed_codebooks_aoTuV_603.bin` of ww2ogg.
 
+Some rules in the script are not in that source. They were found by comparing finished files and values with those of
+Wwise 2021:
+
+- The quality is calculated in double precision and the step of the quality table is stored as a float.
+- One of the two products between two bands of the noise offsets is rounded to a float.
+- `lowest_curve` rounds to the nearest number where the source rounds up. This changes 580 of the 15776 values of the tone
+  curves: 380 in bands 4 to 7 of the short block and 200 in band 1 of the long block.
+
 ## libvorbis and aoTuV
 
 ```
