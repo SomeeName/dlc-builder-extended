@@ -35,6 +35,9 @@ let stereoMixerTests =
         testCase "5.1 is mixed without the subwoofer" <| fun _ ->
             expectFactors 6 0x3Fu [ 1f, 0f; 0f, 1f; half, half; 0f, 0f; half, 0f; 0f, half ]
 
+        testCase "7.1 can have two more speakers in front" <| fun _ ->
+            expectFactors 8 0xFFu [ 1f, 0f; 0f, 1f; half, half; 0f, 0f; half, 0f; 0f, half; half, 0f; 0f, half ]
+
         testCase "Speakers behind and at the side are the same" <| fun _ ->
             let expected = [ 1f, 0f; 0f, 1f; half, 0f; 0f, half ]
 

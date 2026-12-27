@@ -34,7 +34,8 @@ internal sealed class StereoMixer
             _ => GetFactors(channels, mask),
         };
 
-        // Both sides have the same sum. It is added up in floats (Sum would use doubles), which changes the last bit.
+        // Both sides have the same sum, except in files with an unusual set of speakers. It is added up in floats
+        // (Sum would use doubles), which changes the last bit.
         float sum = 0;
         foreach (float factor in _left)
             sum += factor;
@@ -48,7 +49,7 @@ internal sealed class StereoMixer
         }
     }
 
-    /// <summary>What the sum was divided by so that it cannot become too loud.</summary>
+    /// <summary>What the sum was divided by so that it does not become too loud.</summary>
     public float Reduction { get; }
 
     /// <summary>Removes the constant part of each channel and mixes them.</summary>
