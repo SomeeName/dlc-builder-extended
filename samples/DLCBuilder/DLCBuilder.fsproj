@@ -16,7 +16,7 @@
     <ApplicationIcon>Assets\icon.ico</ApplicationIcon>
     <WarnOn>1182;3390;$(WarnOn)</WarnOn>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <Version>3.6.0</Version>
+    <Version>3.7.0</Version>
   </PropertyGroup>
 
   <PropertyGroup Condition="'$(Configuration)'=='Debug'">
