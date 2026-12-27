@@ -1,11 +1,12 @@
-"""Calculates EncoderTables.bin from the source code of libvorbis with aoTuV beta 6.03, and copies the filter table of
-libsamplerate's medium sinc converter to Resampler.bin.
+"""Calculates EncoderTables.bin and Setup.bin from the source code of libvorbis with aoTuV beta 6.03, and copies the
+filter table of libsamplerate's medium sinc converter to Resampler.bin.
 
-usage: python generate_tables.py <aotuv folder> <libsamplerate folder> <output folder>
+usage: python generate_tables.py <aotuv folder> <packed_codebooks_aoTuV_603.bin> <libsamplerate folder> <output folder>
 Needs Windows. Sources: https://github.com/AO-Yumi/vorbis_aotuv, tag beta6.03-2020, and
 https://github.com/libsndfile/libsamplerate, tag 0.2.2. No other input is used and nothing is built.
 
-The functions follow mdct_init in mdct.c and _ve_envelope_init in envelope.c. The order of the operations and the rounding to float (f32) are the ones of
+The functions follow mdct_init in mdct.c, _ve_envelope_init in envelope.c and the *_setup functions in
+vorbisenc.c for 48 kHz stereo and QUALITY. The order of the operations and the rounding to float (f32) are the ones of
 the C code, because the encoder needs every bit. The factors of the MDCT need the sinf and cosf of the Windows C
 runtime; correctly rounded values differ in 5 of 2560 places.
 
@@ -18,6 +19,8 @@ import struct
 import sys
 from pathlib import Path
 
+RATE = 48000
+QUALITY = 0.4
 LIB = Path(sys.argv[1]) / "lib"
 PI = struct.unpack("<f", struct.pack("<f", 3.1415926536))[0]  # os.h defines M_PI as a float
 
@@ -58,6 +61,21 @@ def c_table(file, name):
     raise ValueError(name)
 
 
+# --- vorbisenc.c ----------------------------------------------------------------------------------------------------
+
+def base_setting():
+    """get_setup_template for a quality, with the small amount vorbis_encode_setup_vbr adds to it."""
+    quality = f32(QUALITY) + 0.0000001  # not rounded to a float: Wwise 2013.2 did that, 2021 does not
+    steps = c_table("modes/setup_44.h", "quality_mapping_44")
+    j = next(j for j in range(len(steps) - 1) if steps[j] <= quality < steps[j + 1])
+    low, high = f32(steps[j]), f32(steps[j + 1])
+    return f32(j + (quality - low) / (high - low))  # this one is a float in Wwise 2021
+
+
+BASE = base_setting()
+STEP, PART = int(BASE), BASE - int(BASE)
+
+
 # --- mdct.c, envelope.c ---------------------------------------------------------------------------------------------
 
 def mdct_factors(n):
@@ -83,15 +101,167 @@ def transient_weights():
     return [f32(math.sin((i + 0.5) / n * PI)) for n in map(int, counts) for i in range(n)]
 
 
+# --- the setup packet -----------------------------------------------------------------------------------------------
+
+class Bits:
+    """Least significant bit first, as everywhere in Vorbis."""
+
+    def __init__(self, data=b"", at=0):
+        self.value, self.count = int.from_bytes(data[at:at + 8192], "little"), 0
+
+    def read(self, count):
+        value = self.value >> self.count & ((1 << count) - 1)
+        self.count += count
+        return value
+
+    def write(self, value, count):
+        self.value |= value << self.count
+        self.count += count
+
+
+def packed_codebooks():
+    """The numbered codebooks of Wwise, as dimensions, code lengths and quantization."""
+    data = Path(sys.argv[2]).read_bytes()
+    table = struct.unpack_from("<i", data, len(data) - 4)[0]
+    out = []
+    for offset in struct.unpack_from("<%di" % ((len(data) - table) // 4 - 1), data, table):
+        r = Bits(data, offset)
+        dimensions, entries = r.read(4), r.read(14)
+        lengths = []
+        if r.read(1):
+            length = r.read(5) + 1
+            while len(lengths) < entries:
+                lengths += [length] * r.read((entries - len(lengths)).bit_length())
+                length += 1
+        else:
+            size, sparse = r.read(3), r.read(1)
+            lengths = [r.read(size) + 1 if not sparse or r.read(1) else 0 for _ in range(entries)]
+        quantization = ()
+        if r.read(1):
+            minimum, delta, size, sequence = r.read(32), r.read(32), r.read(4) + 1, r.read(1)
+            steps = next(s for s in range(1, entries + 2) if (s + 1) ** dimensions > entries)
+            quantization = (minimum, delta, size, sequence, *(r.read(size) for _ in range(steps)))
+        out.append((dimensions, lengths, quantization))
+    return out
+
+
+def source_codebook(file, name):
+    text = (LIB / file).read_text(encoding="latin-1")
+    fields = re.search(r"static_codebook %s = \{(.*?)\};" % name, text, re.S).group(1)
+    fields = [x.strip() for x in fields.split(",")]
+    lengths = c_table(file, fields[2].split("*)")[1])
+    kind, minimum, delta, size, sequence = (int(x) for x in fields[3:8])
+    quantization = (minimum & 0xFFFFFFFF, delta, size, sequence, *c_table(file, fields[8].split("*)")[1])) if kind else ()
+    return int(fields[0]), lengths, quantization
+
+
+def names(file, table):
+    text = re.sub(r"/\*.*?\*/|//[^\n]*", " ", (LIB / file).read_text(encoding="latin-1"), flags=re.S)
+    body = re.search(r"\b%s\s*(\[\w*\]\s*)*=\s*(.*?);" % table, text, re.S).group(2)
+    return body
+
+
+def setup_packet():
+    """vorbis_encode_floor_setup, vorbis_encode_residue_setup and _vorbis_pack_books, in the short form of Wwise."""
+    library = packed_codebooks()
+    books = []
+
+    def number(file, name):
+        """Position of a book in the stream; the same book is only listed once."""
+        if (file, name) not in books:
+            books.append((file, name))
+        return books.index((file, name))
+
+    body = Bits()
+    body.write(1, 6)  # two floors
+    for block, long_block in enumerate((False, True)):
+        index = int(c_table("modes/setup_44.h", "_floor_mapping_44" + "ab"[long_block])[STEP])
+        partitions, classes, dimensions, subs, masters, sub_books, multiplier, posts = c_table("modes/floor_all.h", "_floor")[index][:8]
+        list_name = re.findall(r"_floor_\w+_books", names("modes/floor_all.h", "_floor_books"))[index]
+        first = len(books)
+        for name in re.findall(r"&(\w+)", names("modes/floor_all.h", list_name)):
+            number("books/floor/floor_books.h", name)
+        body.write(int(partitions), 5)
+        for c in classes:
+            body.write(int(c), 4)
+        for c in range(int(max(classes)) + 1):
+            body.write(int(dimensions[c]) - 1, 3)
+            body.write(int(subs[c]), 2)
+            if subs[c]:
+                body.write(int(masters[c]) + first, 8)
+            for book in sub_books[c][:1 << int(subs[c])]:
+                body.write(int(book) + first + 1 if book >= 0 else 0, 8)
+        body.write(int(multiplier) - 1, 2)
+        size = int(posts[1] - 1).bit_length()
+        body.write(size, 4)
+        for post in posts[2:]:
+            body.write(int(post), size)
+
+    body.write(1, 6)  # two residues
+    template = re.search(r"\{\s*_map_nominal,\s*(\w+)\s*\}", names("modes/residue_44.h", "_mapres_template_44_stereo").split("},")[STEP] + "}").group(1)
+    lowpass = c_table("modes/psych_44.h", "_psy_lowpass_44")
+    lowpass = lowpass[STEP] * (1.0 - PART) + lowpass[STEP + 1] * PART
+    entries = re.findall(r"\{\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*&(\w+)\s*,\s*&(\w+)\s*,\s*&\w+\s*,\s*&(\w+)", names("modes/residue_44.h", template))
+    file = "books/coupled/res_books_stereo.h"
+    for bins, (kind, _, grouping, residue, class_book, stage_books) in zip((128, 1024), entries):
+        grouping = int(grouping)
+        count = int(c_table("modes/residue_44.h", residue)[3])
+        rows = [[b.strip() for b in row.split(",")] for row in re.findall(r"\{([^{}]*)\}", names("modes/residue_44.h", stage_books))]
+        end = min(int(lowpass * 1000.0 / (RATE / 2) * bins * 2 / grouping + 0.9) * grouping, bins * 2 // grouping * grouping)
+        body.write(int(kind), 2)
+        body.write(0, 24)
+        body.write(end, 24)
+        body.write(grouping - 1, 24)
+        body.write(count - 1, 6)
+        body.write(number(file, class_book), 8)
+        for row in rows[:count]:
+            stages = sum(1 << k for k, b in enumerate(row) if b.startswith("&"))
+            body.write(stages, 3)
+            body.write(stages >> 3 != 0, 1)
+            if stages >> 3:
+                body.write(stages >> 3, 5)
+        for row in rows[:count]:
+            for b in row:
+                if b.startswith("&"):
+                    body.write(number(file, b[1:]), 8)
+
+    body.write(1, 6)  # two mappings: one coupled pair, floor and residue of the same number
+    for block in range(2):
+        body.write(0, 1)
+        body.write(1, 1)
+        body.write(0, 8)
+        body.write(0, 1)
+        body.write(1, 1)
+        body.write(0, 2 + 8)
+        body.write(block, 8)
+        body.write(block, 8)
+    body.write(1, 6)  # two modes: short and long block
+    for block in range(2):
+        body.write(block, 1)
+        body.write(block, 8)
+
+    packet = Bits()
+    packet.write(len(books) - 1, 8)
+    contents = [source_codebook(*book) for book in books]
+    numbers = [[i for i, other in enumerate(library) if other == content] for content in contents]
+    # The residue books of one quality lie next to each other. Some exist again for another quality, so the ones
+    # near the last book of the packet (the class book of the long block, which exists once) are taken.
+    for found in numbers:
+        packet.write(min(found, key=lambda i: abs(i - numbers[-1][0])), 10)
+    packet.write(body.value, body.count)
+    return packet.value.to_bytes((packet.count + 7) // 8, "little")
+
+
 def main():
     tables = [("MdctTrig%d" % n, "f", mdct_factors(n)) for n in (128, 256, 2048)]
     tables += [("Window%d" % n, "f", [f32(v) for v in c_table("window.c", "vwin%d" % n)]) for n in (256, 2048)]
     tables += [("TransientWindow", "f", transient_window()), ("TransientBandWeights", "f", transient_weights())]
 
-    folder = Path(sys.argv[3])
-    filter_text = (Path(sys.argv[2]) / "src/mid_qual_coeffs.h").read_text(encoding="latin-1")
+    folder = Path(sys.argv[4])
+    filter_text = (Path(sys.argv[3]) / "src/mid_qual_coeffs.h").read_text(encoding="latin-1")
     coefficients = [float(v) for v in re.findall(r"-?\d\.\d+e[-+]\d+", filter_text)]
     (folder / "Resampler.bin").write_bytes(struct.pack("<%df" % len(coefficients), *coefficients))
+    (folder / "Setup.bin").write_bytes(setup_packet())
     with open(folder / "EncoderTables.bin", "wb") as out:
         for name, kind, values in tables:
             out.write(bytes([len(name)]) + name.encode() + kind.encode() + struct.pack("<i", len(values)))
