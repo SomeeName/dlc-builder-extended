@@ -17,6 +17,8 @@
   <ItemGroup>
     <EmbeddedResource Include="Tables\EncoderTables.bin" LogicalName="EncoderTables.bin" />
     <EmbeddedResource Include="Tables\Resampler.bin" LogicalName="Resampler.bin" />
+    <EmbeddedResource Include="Tables\Setup.bin" LogicalName="Setup.bin" />
+    <EmbeddedResource Include="..\Rocksmith2014.Audio\Tools\packed_codebooks_aoTuV_603.bin" LogicalName="Codebooks.bin" />
   </ItemGroup>
 
   <ItemGroup>
