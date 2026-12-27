@@ -8,6 +8,7 @@
     <Platforms>x64</Platforms>
     <WarnOn>1182;3390;$(WarnOn)</WarnOn>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <RuntimeIdentifiers>win-x64;osx-x64;linux-x64</RuntimeIdentifiers>
   </PropertyGroup>
 
   <ItemGroup>
@@ -22,6 +23,9 @@
     <Compile Include="PacketTests.fs" />
     <Compile Include="MaskTests.fs" />
     <Compile Include="BlockAnalyzerTests.fs" />
+    <Compile Include="TestSounds.fs" />
+    <Compile Include="InputTests.fs" />
+    <Compile Include="EncoderTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
@@ -37,6 +41,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Rocksmith2014.Audio\Rocksmith2014.Audio.fsproj" />
     <ProjectReference Include="..\..\src\Rocksmith2014.Audio.Wem\Rocksmith2014.Audio.Wem.csproj" />
   </ItemGroup>
 
