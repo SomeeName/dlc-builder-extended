@@ -14,6 +14,8 @@
     <Compile Include="WavFile.fs" />
     <Compile Include="WavReaderTests.fs" />
     <Compile Include="WemWriterTests.fs" />
+    <Compile Include="StereoMixerTests.fs" />
+    <Compile Include="ResamplerTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
