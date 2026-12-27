@@ -1,6 +1,7 @@
 module DLCBuilder.StateUtils
 
 open Elmish
+open Rocksmith2014.Audio
 open Rocksmith2014.Common
 open Rocksmith2014.Common.Manifest
 open Rocksmith2014.DLCProject
@@ -324,6 +325,19 @@ let showModal state modal =
             modal
 
     { state with Modal = newModal }
+
+/// Tells the user, but only once, that the built-in encoder is used because Wwise cannot be found.
+let showWwiseNoticeOnce state =
+    let config = state.Config
+
+    if state.Modal = NoModal
+       && not config.WwiseNotFoundNoticeShown
+       && WemCreator.isWwiseMissing config.WemEncoder config.WwiseConsolePath then
+        { state with
+            Modal = WwiseNotFoundNotice
+            Config = { config with WwiseNotFoundNoticeShown = true } }
+    else
+        state
 
 let getOptionalWemConversionCmd state audioPath =
     if state.Config.AutoAudioConversion then

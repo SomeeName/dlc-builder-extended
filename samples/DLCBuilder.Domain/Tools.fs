@@ -127,7 +127,7 @@ let update msg state =
             async {
                 let tasks =
                     files
-                    |> Array.map (Wwise.convertToWem state.Config.WwiseConsolePath)
+                    |> Array.map (WemCreator.convertToWem state.Config.WemEncoder state.Config.WwiseConsolePath)
 
                 do! Async.Parallel(tasks, min 4 Environment.ProcessorCount) |> Async.Ignore
 
@@ -136,7 +136,7 @@ let update msg state =
 
         let longTask = WemConversion files
 
-        StateUtils.addTask longTask state,
+        StateUtils.showWwiseNoticeOnce state |> StateUtils.addTask longTask,
         Cmd.OfAsync.either task () WemConversionComplete (fun ex -> TaskFailed(ex, longTask))
 
     | UnpackPSARC (paths, targetRootDirectory) ->

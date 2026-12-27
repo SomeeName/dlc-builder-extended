@@ -233,6 +233,9 @@ let editConfig edit config =
     | SetAutoSave autoSave ->
         { config with AutoSave = autoSave }
 
+    | SetWemEncoder encoder ->
+        { config with WemEncoder = encoder }
+
     | SetWwiseConsolePath path ->
         { config with WwiseConsolePath = Option.ofString path }
 

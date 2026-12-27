@@ -1,6 +1,7 @@
 [<AutoOpen>]
 module DLCBuilder.Types
 
+open Rocksmith2014.Audio.WemCreator
 open Rocksmith2014.Common
 open Rocksmith2014.Common.Manifest
 open Rocksmith2014.DD
@@ -16,6 +17,7 @@ type FocusedSetting =
     | ProfilePath
     | TestFolder
     | DLCFolder
+    | WwiseConsolePath
 
 type PreviewAudioCreationData =
     { SourceFile: string
@@ -64,6 +66,7 @@ type ModalContents =
     | LyricsViewer of lyrics: string * isJapanese: bool
     | InstrumentalXmlDetailsViewer of xml: InstrumentalArrangement * fileName: string
     | ProfileCleaner
+    | WwiseNotFoundNotice
 
 [<RequireQualifiedAccess>]
 type ModalCloseMethod =
@@ -156,6 +159,7 @@ type ConfigEdit =
     | SetProfilePath of string
     | SetTestFolderPath of string
     | SetDlcFolderPath of string
+    | SetWemEncoder of WemEncoderType
     | SetWwiseConsolePath of string
     | SetFontGeneratorPath of string
     | SetAutoVolume of bool

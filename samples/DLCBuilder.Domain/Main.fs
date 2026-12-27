@@ -29,8 +29,9 @@ let private exceptionToErrorMessage (ex: exn) =
 
 let private buildPackage build state =
     let task = build state.Config
+    let needsConversion = BuildConfig.getFilesToConvert state.Project |> Seq.isEmpty |> not
 
-    addTask BuildPackage state,
+    (if needsConversion then showWwiseNoticeOnce state else state) |> addTask BuildPackage,
     Cmd.OfAsync.either task state.Project BuildComplete (fun ex -> TaskFailed(ex, BuildPackage))
 
 let private buildValidatedProject state buildType =
@@ -205,6 +206,7 @@ let update (msg: Msg) (state: State) =
         let cmd =
             match state.Modal with
             | ConfigEditor _
+            | WwiseNotFoundNotice
             | ProfileCleaner ->
                 Cmd.OfTask.attempt Configuration.save config ErrorOccurred
             | ToneCollection c ->
@@ -356,9 +358,9 @@ let update (msg: Msg) (state: State) =
     | ConvertToWem ->
         if DLCProject.audioFilesExist project then
             let task = WemConversion [| project.AudioFile.Path; project.AudioPreviewFile.Path |]
-            addTask task state,
+            showWwiseNoticeOnce state |> addTask task,
             Cmd.OfAsync.either
-                (Utils.convertAudio config.WwiseConsolePath) project
+                (Utils.convertAudio config.WemEncoder config.WwiseConsolePath) project
                 WemConversionComplete
                 (fun ex -> TaskFailed(ex, task))
         else
@@ -369,9 +371,9 @@ let update (msg: Msg) (state: State) =
         | Some (Instrumental { CustomAudio = Some audio }) ->
             let task = WemConversion [| audio.Path |]
 
-            addTask task state,
+            showWwiseNoticeOnce state |> addTask task,
             Cmd.OfAsync.either
-                (Wwise.convertToWem config.WwiseConsolePath) audio.Path
+                (WemCreator.convertToWem config.WemEncoder config.WwiseConsolePath) audio.Path
                 WemConversionComplete
                 (fun ex -> TaskFailed(ex, task))
         | _ ->

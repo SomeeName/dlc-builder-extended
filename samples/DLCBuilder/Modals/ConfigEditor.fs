@@ -6,6 +6,7 @@ open Avalonia.FuncUI
 open Avalonia.FuncUI.DSL
 open Avalonia.Layout
 open Avalonia.Media
+open Rocksmith2014.Audio.WemCreator
 open Rocksmith2014.Common
 open Rocksmith2014.DLCProject
 open Rocksmith2014.DD
@@ -235,9 +236,23 @@ let private pathsConfig state dispatch focusedSetting =
             ]
         ]
 
+        headerWithLine "WemEncoder" true
+
+        hStack [
+            yield! [ WwiseEncoder; BuiltInEncoder ]
+            |> List.map (fun encoder ->
+                RadioButton.create [
+                    RadioButton.margin (8., 0.)
+                    RadioButton.isChecked (state.Config.WemEncoder = encoder)
+                    RadioButton.content (translate (string encoder))
+                    RadioButton.onChecked (fun _ -> encoder |> SetWemEncoder |> EditConfig |> dispatch)
+                ] |> generalize)
+        ]
+
         headerWithLine "WwiseConsolePath" true
 
         DockPanel.create [
+            DockPanel.isEnabled (state.Config.WemEncoder = WwiseEncoder)
             DockPanel.children [
                 iconButton Media.Icons.folderOpen [
                     DockPanel.dock Dock.Right
@@ -249,6 +264,7 @@ let private pathsConfig state dispatch focusedSetting =
                     FixedTextBox.margin (0., 4.)
                     FixedTextBox.placeHolderText (translate "WwiseConsolePathPlaceholder")
                     FixedTextBox.text (Option.toObj state.Config.WwiseConsolePath)
+                    FixedTextBox.autoFocus (Option.contains FocusedSetting.WwiseConsolePath focusedSetting)
                     FixedTextBox.onTextChanged (SetWwiseConsolePath >> EditConfig >> dispatch)
                     FixedTextBox.onLostFocus (fun e ->
                         let t = e.Source :?> TextBox
@@ -713,7 +729,7 @@ let private tabHeader (icon: Geometry) locKey =
 let view state dispatch focusedSetting =
     DockPanel.create [
         DockPanel.width 660.
-        DockPanel.height 490.
+        DockPanel.height 570.
         DockPanel.children [
             // Close button
             Button.create [
