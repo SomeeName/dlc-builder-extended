@@ -34,6 +34,7 @@ let private catchError (task: Async<'a>) =
 let private setChannels (count: byte) path =
     let bytes = File.ReadAllBytes(path)
     bytes[22] <- count
+    bytes[32] <- count * (bytes[34] / 8uy) // size of one sample of all channels
     File.WriteAllBytes(path, bytes)
 
 [<Tests>]
