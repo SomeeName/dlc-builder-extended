@@ -13,12 +13,15 @@ let private revorb = Path.Combine(toolsDir, "revorb")
 
 /// Converts a vorbis file into a wave file.
 let oggToWav (sourcePath: string) (targetPath: string) =
-    use ogg = new VorbisWaveReader(sourcePath)
+    // The readers leave the file open if it is damaged, so it is opened here
+    use file = File.OpenRead(sourcePath)
+    use ogg = new VorbisWaveReader(file)
     WaveFileWriter.CreateWaveFile16(targetPath, ogg)
 
 /// Converts a FLAC file into a wave file.
 let flacToWav (sourcePath: string) (targetPath: string) =
-    use flac = new FlacReader(sourcePath)
+    use file = File.OpenRead(sourcePath)
+    use flac = new FlacReader(file)
     WaveFileWriter.CreateWaveFile16(targetPath, flac.ToSampleProvider())
 
 let private createArgs path extraArgs =

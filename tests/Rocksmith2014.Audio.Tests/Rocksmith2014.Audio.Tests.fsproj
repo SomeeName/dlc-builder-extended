@@ -33,6 +33,7 @@
     <Compile Include="PreviewTests.fs" />
     <Compile Include="VolumeTests.fs" />
     <Compile Include="WwiseTests.fs" />
+    <Compile Include="WemCreatorTests.fs" />
     <Compile Include="Program.fs" />
   </ItemGroup>
 
