@@ -66,6 +66,7 @@ let wavReaderTests =
             "no sound", WavFile.create [ pcm16 ]
             "no format", WavFile.create [ data ]
             "no channels", WavFile.create [ WavFile.format 1 0 48000 16; data ]
+            "24 bits in 4 bytes", WavFile.create [ WavFile.unpackedFormat; data ]
             "unknown format", WavFile.create [ WavFile.format 2 2 48000 4; data ]
         ] do
             testCase $"File that cannot be read throws an exception: {name}" <| fun _ ->

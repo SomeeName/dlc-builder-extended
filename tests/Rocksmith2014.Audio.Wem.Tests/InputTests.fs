@@ -41,7 +41,8 @@ let inputTests =
                                             sound[..598], 2, 48000
                                             sound, 0, 48000
                                             sound, 10, 48000
-                                            sound, 2, 0
+                                            sound, 2, 7999
+                                            sound, 2, 192001
                                             [| 0f; nanf |], 2, 48000
                                             [| 0f; infinityf |], 2, 48000 ] do
                 Expect.throwsT<ArgumentException> (fun () -> encodeFloats values channels rate |> ignore) "Exception is thrown"

@@ -49,6 +49,7 @@ internal static class WavReader
         int tag = BinaryPrimitives.ReadUInt16LittleEndian(format);
         int channels = BinaryPrimitives.ReadUInt16LittleEndian(format[2..]);
         int sampleRate = BinaryPrimitives.ReadInt32LittleEndian(format[4..]);
+        int frameSize = BinaryPrimitives.ReadUInt16LittleEndian(format[12..]);
         int bits = BinaryPrimitives.ReadUInt16LittleEndian(format[14..]);
         int validBits = 0;
         uint channelMask = 0;
@@ -63,6 +64,9 @@ internal static class WavReader
             throw new InvalidDataException("The wave file has no channels.");
 
         int bytes = bits / 8;
+        if (bytes > 0 && frameSize != bytes * channels)
+            throw new InvalidDataException($"Wave files with {bits} bits in {frameSize / channels} bytes are not supported.");
+
         int count = bytes == 0 ? 0 : data.Length / (bytes * channels) * channels;
         var samples = new float[count];
         switch (tag, bits)

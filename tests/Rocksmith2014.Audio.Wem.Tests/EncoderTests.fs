@@ -53,6 +53,12 @@ let encoderTests =
 
                 Expect.equal (Convert.ToHexString(SHA256.HashData file)) hash "File is identical"
 
+        testCase "Sound with a silent channel is the same as from Wwise" <| fun _ ->
+            let sound = TestSounds.create 2 30000 |> Array.mapi (fun i x -> if i % 2 = 1 then 0s else x)
+            let file = WemEncoder.Encode(ReadOnlySpan sound)
+
+            Expect.equal (Convert.ToHexString(SHA256.HashData file)) "54B75E2441D1DD6C3A4512B066ACB2161D8B7C935C9B441B5779208C08BDAF29" "File is identical"
+
         testCase "Same sound gives the same file" <| fun _ ->
             Expect.equal (encode 2 44100 50000) (encode 2 44100 50000) "Files are identical"
 
