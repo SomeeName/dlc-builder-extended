@@ -97,12 +97,12 @@ let fretsFromTemplate (notes: Note array) (ct: ChordTemplate) =
         | None when fret >= 0y -> Some(byte fret)
         | None -> None)
 
-/// Returns the fingers of the template, and for played strings that are not in it, those of the chord.
-let fingeringFromTemplate (notes: Note array) (chordTemplate: ChordTemplate) (ct: ChordTemplate) =
-    ct.Frets
+/// Returns the fingers of the handshape, and for played strings that are not in it, those of the chord.
+let fingeringFromTemplate (notes: Note array) (chordTemplate: ChordTemplate) (handShapeTemplate: ChordTemplate) =
+    handShapeTemplate.Frets
     |> Array.choosei (fun i fret ->
         if fret >= 0y then
-            Some(convertTemplateFingering ct i)
+            Some(convertTemplateFingering handShapeTemplate i)
         elif notes |> Array.exists (fun n -> n.String = sbyte i) then
             Some(convertTemplateFingering chordTemplate i)
         else

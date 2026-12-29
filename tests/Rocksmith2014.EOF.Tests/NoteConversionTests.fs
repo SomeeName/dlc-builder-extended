@@ -223,4 +223,26 @@ let tests =
             let isSustained = techNotes[0] |> Array.exists (fun n -> n.BitFlag = 8uy && n.ExtendedNoteFlags = EOFExtendedNoteFlag.SUSTAIN)
             Expect.isTrue isSustained "String that is not linked has the sustain flag"
         }
+
+        test "Only the lowest levels lose handshape sections when there are too many for EOF" {
+            let template, _ = createChord [ Note(String = 3y, Fret = 5y); Note(String = 4y, Fret = 5y) ]
+            let createLevel count =
+                let level = Level()
+                for i in 1..count do
+                    let time = i * 1000
+                    let _, chord = createChord [ Note(Time = time, String = 3y, Fret = 5y, Sustain = 200); Note(Time = time, String = 4y, Fret = 5y, Sustain = 200) ]
+                    level.Chords.Add(chord)
+                    level.HandShapes.Add(HandShape(0s, time, time + 900))
+                level
+
+            let inst = InstrumentalArrangement(Levels = ResizeArray [ createLevel 3; createLevel 1999 ])
+            inst.ChordTemplates.Add(template)
+
+            let notes, _, _ = convertNotes inst
+            let handShapes = HandShapes.convertHandShapes inst notes
+
+            let sections = handShapes |> Array.map _.IsSectionCreated
+            Expect.sequenceEqual (Array.take 4 sections) [ false; false; true; true ] "First two have no section"
+            Expect.hasLength (Array.filter id sections) 2000 "Number of sections is at the limit"
+        }
     ]
