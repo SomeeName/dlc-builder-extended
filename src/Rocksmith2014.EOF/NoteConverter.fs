@@ -210,6 +210,15 @@ let convertNotes (inst: InstrumentalArrangement) =
     let noteGroups = createNoteGroups inst
     let noteStarts = noteGroups |> Array.map (fun x -> x.Difficulty, x.Time) |> Set.ofArray
 
+    /// EOF would read a tech note at the start of the next note as a part of that note.
+    let moveBeforeNextNote diff noteTime position =
+        if position > noteTime && noteStarts.Contains(diff, position) then position - 1u else position
+
+    let isAfterLinkedNote index diff =
+        noteGroups[.. index - 1]
+        |> Array.tryFindBack (fun x -> x.Difficulty = diff)
+        |> Option.exists (fun x -> x.Notes |> Array.exists _.IsLinkNext)
+
     noteGroups
     |> Array.Parallel.mapi (fun index { Chord = chordOpt; Notes = notes; Time = time; Difficulty = diff } ->
         if notes.Length = 0 then
@@ -277,7 +286,7 @@ let convertNotes (inst: InstrumentalArrangement) =
                 |> Option.defaultWith (fun () -> notes |> Array.map getEOFFret)
 
             // EOF counts the slide distance from the lowest fret. When exporting, it removes the ghost notes first,
-            // but not from split chords, and not when it checks the pitched slides before saving.
+            // but not from chords that it splits into notes, and not when it checks the slides before saving.
             let lowestFret = getLowestFret frets
             let lowestPlayedFret = notes |> Array.map getEOFFret |> getLowestFret
             let getSlideEnd lowestFret = tryGetCommonSlideEnd inst.MetaData.Capo lowestFret notes
@@ -286,8 +295,12 @@ let convertNotes (inst: InstrumentalArrangement) =
 
             let slide = if hasLowerGhostNote then ValueNone else getSlideEnd lowestFret (fun n -> n.SlideTo)
             let unpitchedSlide =
-                let lowestFret = if splitFlag = EOFNoteFlag.ZERO then lowestPlayedFret else lowestFret
-                getSlideEnd lowestFret (fun n -> n.SlideUnpitchTo)
+                let countsGhostNotes =
+                    hasLowerGhostNote
+                    && notes.Length > 1
+                    && (splitFlag <> EOFNoteFlag.ZERO || isAfterLinkedNote index diff)
+
+                getSlideEnd (if countsGhostNotes then lowestFret else lowestPlayedFret) (fun n -> n.SlideUnpitchTo)
 
             let noteFlags = notes |> Array.map getNoteFlags
 
@@ -311,7 +324,7 @@ let convertNotes (inst: InstrumentalArrangement) =
                             { EOFNote.Empty with
                                 Difficulty = diff
                                 BitFlag = getBitFlag (sbyte n.String)
-                                Position = uint (n.Time + n.Sustain)
+                                Position = uint (n.Time + n.Sustain) |> moveBeforeNextNote diff time
                                 ExtendedNoteFlags = EOFExtendedNoteFlag.STOP
                                 ActualNotePosition = time
                                 EndPosition = time + uint maxSus
@@ -363,14 +376,12 @@ let convertNotes (inst: InstrumentalArrangement) =
                             // In some very old buggy CDLC there can be bend values in chords
                             // whose time stamp is way before the chord itself
                             let position = max (uint bv.Time) time
-                            // EOF would read a bend at the start of the next note as a part of that note
-                            let position =
-                                if position > time && noteStarts.Contains(diff, position) then position - 1u else position
+                            let position = if n.IsLinkNext then min position (time + uint maxSus) else position
 
                             { EOFNote.Empty with
                                 Difficulty = diff
                                 BitFlag = getBitFlag (sbyte n.String)
-                                Position = position
+                                Position = position |> moveBeforeNextNote diff time
                                 Flags = EOFNoteFlag.RS_NOTATION ||| EOFNoteFlag.BEND
                                 BendStrength = ValueSome (convertBendValue bv.Step)
                                 ActualNotePosition = time

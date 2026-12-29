@@ -273,6 +273,31 @@ let tests =
             Expect.sequenceEqual (bends |> Array.map _.Position) [ 199u; 500u ] "Positions are correct"
         }
 
+        test "Tech notes at or after the end of a note do not affect the next note" {
+            let linked = Note(Time = 100, String = 3y, Fret = 5y, Sustain = 100, IsLinkNext = true, BendValues = ResizeArray [ BendValue(201, 1f) ])
+            let stopped = [ Note(Time = 500, String = 3y, Fret = 5y, Sustain = 100); Note(Time = 500, String = 4y, Fret = 5y, Sustain = 300) ]
+            let next = [ Note(Time = 200, String = 3y, Fret = 5y); Note(Time = 600, String = 3y, Fret = 5y) ]
+
+            let _, techNotes = convertAndPrepare 0y [] (linked :: stopped @ next)
+
+            Expect.sequenceEqual (techNotes |> Array.map _.Position) [ 199u; 599u ] "Positions are correct"
+        }
+
+        test "Unpitched slide of a chord after a linked note counts from the lower ghost note" {
+            // EOF splits a chord after a linked note into notes before it removes the ghost notes
+            let linked = Note(Time = 100, String = 3y, Fret = 10y, Sustain = 100, IsLinkNext = true)
+            let _, chord = createChord [ unpitchedSlidingNote 200 3y 10y 7y; unpitchedSlidingNote 200 4y 10y 7y ]
+            let handshapeTemplate, _ = createChord [ Note(String = 3y, Fret = 10y); Note(String = 4y, Fret = 10y); Note(String = 5y, Fret = 8y) ]
+            let level = Level(Notes = ResizeArray.singleton linked, Chords = ResizeArray.singleton chord)
+            level.HandShapes.Add(HandShape(0s, 200, 300))
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
+            inst.ChordTemplates.Add(handshapeTemplate)
+
+            let notes, _, _ = convertNotes inst
+
+            Expect.equal (writtenSlideEnd notes[1]) 5uy "Slide end is correct"
+        }
+
         test "Muted chord note with a bend keeps its sustain" {
             let mutedBend = Note(Time = 100, String = 3y, Fret = 5y, Sustain = 200, IsPalmMute = true, BendValues = ResizeArray [ BendValue(150, 1f) ])
 
