@@ -42,10 +42,12 @@ let getNoteFlags (extFlag: EOFExtendedNoteFlag) (note: Note) =
 let getExtendedNoteFlags (chordData: ChordData option) (note: Note) =
     let sustainFlagNeeded =
         note.Sustain > 0 &&
-        chordData
-        |> Option.exists (fun c ->
-            not (c.IsLinkNext || note.IsVibrato || note.IsBend || note.IsTremolo || note.IsSlide || note.IsUnpitchedSlide)
-        )
+        match chordData with
+        | Some _ ->
+            not (note.IsLinkNext || note.IsVibrato || note.IsBend || note.IsTremolo || note.IsSlide || note.IsUnpitchedSlide)
+        | None ->
+            // EOF removes the sustain of muted notes without the flag
+            note.IsPalmMute || note.IsFretHandMute
 
     flags {
         if note.IsIgnore then
@@ -95,11 +97,14 @@ let fretsFromTemplate (notes: Note array) (ct: ChordTemplate) =
         | None when fret >= 0y -> Some(byte fret)
         | None -> None)
 
-let fingeringFromTemplate (notes: Note array) (ct: ChordTemplate) =
-    ct.Frets
+/// Returns the fingers of the handshape, and for played strings that are not in it, those of the chord.
+let fingeringFromTemplate (notes: Note array) (chordTemplate: ChordTemplate) (handShapeTemplate: ChordTemplate) =
+    handShapeTemplate.Frets
     |> Array.choosei (fun i fret ->
-        if fret >= 0y || notes |> Array.exists (fun n -> n.String = sbyte i) then
-            Some(convertTemplateFingering ct i)
+        if fret >= 0y then
+            Some(convertTemplateFingering handShapeTemplate i)
+        elif notes |> Array.exists (fun n -> n.String = sbyte i) then
+            Some(convertTemplateFingering chordTemplate i)
         else
             None)
 
@@ -118,7 +123,7 @@ let createNoteGroups (inst: InstrumentalArrangement) =
                 && level.Chords.Exists(fun c -> c.Time = hs.StartTime) |> not)
             |> Seq.map (fun hs ->
                 let ct = inst.ChordTemplates[int hs.ChordId]
-                let fingering = fingeringFromTemplate Array.empty ct
+                let fingering = fingeringFromTemplate Array.empty ct ct
 
                 let chordData =
                     { Template = ct
@@ -126,7 +131,6 @@ let createNoteGroups (inst: InstrumentalArrangement) =
                       HandshapeId = -1
                       IsFullPanel = false
                       IsFirstInHandShape = true
-                      IsLinkNext = false
                       Fingering = fingering }
 
                 { Chord = Some chordData
@@ -170,7 +174,6 @@ let createNoteGroups (inst: InstrumentalArrangement) =
                       HandshapeId = handshapeId
                       IsFullPanel = c.HasChordNotes && not c.IsHighDensity
                       IsFirstInHandShape = c.Time = handshapeStartTime
-                      IsLinkNext = c.IsLinkNext
                       Fingering = fingering }
 
                 { Chord = Some chordData
@@ -359,6 +362,8 @@ let convertNotes (inst: InstrumentalArrangement) =
                             // In some very old buggy CDLC there can be bend values in chords
                             // whose time stamp is way before the chord itself
                             let position = max (uint bv.Time) time
+                            // EOF would read a bend at the start of the next note as a part of that note
+                            let position = if n.IsLinkNext then min position (endPosition - 1u) else position
 
                             { EOFNote.Empty with
                                 Difficulty = diff
@@ -395,7 +400,9 @@ let convertNotes (inst: InstrumentalArrangement) =
             let fingering =
                 handshapeTemplate
                 // Prefer fingering from template
-                |> Option.map (fingeringFromTemplate notes)
+                |> Option.map (fun template ->
+                    let chordTemplate = chordOpt |> Option.map (fun x -> x.Template) |> Option.defaultValue template
+                    fingeringFromTemplate notes chordTemplate template)
                 |> Option.orElseWith (fun () ->
                     chordOpt
                     |> Option.map (fun x -> x.Fingering))

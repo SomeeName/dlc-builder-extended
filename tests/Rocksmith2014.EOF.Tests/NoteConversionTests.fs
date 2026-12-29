@@ -155,4 +155,94 @@ let tests =
 
             Expect.sequenceEqual (techNotes |> Array.map writtenSlideEnd) [ 10uy; 7uy ] "Slide ends are correct"
         }
+
+        test "Sustains in a handshape are not changed" {
+            let singleNote = Note(Time = 100, String = 4y, Fret = 10y)
+            let level = Level(Notes = ResizeArray.singleton singleNote)
+            level.HandShapes.AddRange([ HandShape(0s, 100, 900); HandShape(0s, 1000, 1900) ])
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
+            let template, chord = createChord [ Note(Time = 1000, String = 4y, Fret = 10y, Sustain = 300); Note(Time = 1000, String = 5y, Fret = 8y, Sustain = 300) ]
+            inst.ChordTemplates.Add(template)
+            level.Chords.Add(chord)
+
+            let notes, _, _ = convertNotes inst
+            let handShapes = HandShapes.convertHandShapes inst notes
+            let notes = prepareNotes handShapes inst notes
+
+            Expect.sequenceEqual (notes |> Array.map (fun n -> n.Length)) [ 1u; 300u ] "Lengths are unchanged"
+            Expect.all handShapes (fun h -> h.IsSectionCreated) "Handshapes are written as sections"
+        }
+
+        test "Muted note keeps its sustain" {
+            let notes, _ = convertAndPrepare 0y [] [ Note(Time = 100, Fret = 5y, Sustain = 500, IsPalmMute = true) ]
+
+            Expect.equal notes[0].ExtendedNoteFlags EOFExtendedNoteFlag.SUSTAIN "Sustain flag is set"
+        }
+
+        test "Fingering comes from the chord for strings that are not in the handshape" {
+            let template, chord = createChord [ Note(Time = 100, String = 1y, Fret = 6y); Note(Time = 100, String = 2y, Fret = 6y) ]
+            let handshapeTemplate, _ = createChord [ Note(String = 2y, Fret = 6y); Note(String = 3y, Fret = 6y) ]
+            template.Fingers[1] <- 3y
+            handshapeTemplate.Fingers[2] <- 2y
+            handshapeTemplate.Fingers[3] <- 2y
+            let level = Level(Chords = ResizeArray.singleton chord)
+            level.HandShapes.Add(HandShape(1s, 100, 200))
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
+            inst.ChordTemplates.AddRange([ template; handshapeTemplate ])
+
+            let _, fingering, _ = convertNotes inst
+
+            Expect.sequenceEqual fingering[0] [ 3uy; 2uy; 2uy ] "Fingering is correct"
+        }
+
+        test "Last bend value of a linked note stays on that note" {
+            // EOF assigns a tech note at the start of the next note to the next note
+            let bendValues = ResizeArray([ BendValue(150, 1f); BendValue(200, 2f) ])
+            let linked = Note(Time = 100, Fret = 5y, Sustain = 100, IsLinkNext = true, MaxBend = 2f, BendValues = bendValues)
+
+            let _, techNotes = convertAndPrepare 0y [] [ linked; Note(Time = 200, Fret = 5y) ]
+
+            Expect.sequenceEqual (techNotes |> Array.map (fun n -> n.Position)) [ 150u; 199u ] "Bend positions are correct"
+        }
+
+        test "Text is written as UTF-8" {
+            use stream = new MemoryStream()
+            BinaryWriterBuilder.binaryWriter { "né" } |> BinaryWriterBuilder.toStream stream
+
+            Expect.sequenceEqual (stream.ToArray()) [ 3uy; 0uy; byte 'n'; 0xC3uy; 0xA9uy ] "Length and text are correct"
+        }
+
+        test "Sustain is kept when only the other string of a chord is linked" {
+            let template, chord = createChord [ Note(Time = 100, String = 3y, Fret = 5y, Sustain = 200); Note(Time = 100, String = 4y, Fret = 5y, Sustain = 200, IsLinkNext = true) ]
+            chord.IsLinkNext <- true
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton (Level(Chords = ResizeArray.singleton chord)))
+            inst.ChordTemplates.Add(template)
+
+            let _, _, techNotes = convertNotes inst
+
+            let isSustained = techNotes[0] |> Array.exists (fun n -> n.BitFlag = 8uy && n.ExtendedNoteFlags = EOFExtendedNoteFlag.SUSTAIN)
+            Expect.isTrue isSustained "String that is not linked has the sustain flag"
+        }
+
+        test "Only the lowest levels lose handshape sections when there are too many for EOF" {
+            let template, _ = createChord [ Note(String = 3y, Fret = 5y); Note(String = 4y, Fret = 5y) ]
+            let createLevel count =
+                let level = Level()
+                for i in 1..count do
+                    let time = i * 1000
+                    let _, chord = createChord [ Note(Time = time, String = 3y, Fret = 5y, Sustain = 200); Note(Time = time, String = 4y, Fret = 5y, Sustain = 200) ]
+                    level.Chords.Add(chord)
+                    level.HandShapes.Add(HandShape(0s, time, time + 900))
+                level
+
+            let inst = InstrumentalArrangement(Levels = ResizeArray [ createLevel 3; createLevel 1999 ])
+            inst.ChordTemplates.Add(template)
+
+            let notes, _, _ = convertNotes inst
+            let handShapes = HandShapes.convertHandShapes inst notes
+
+            let sections = handShapes |> Array.map _.IsSectionCreated
+            Expect.sequenceEqual (Array.take 4 sections) [ false; false; true; true ] "First two have no section"
+            Expect.hasLength (Array.filter id sections) 2000 "Number of sections is at the limit"
+        }
     ]
