@@ -83,27 +83,25 @@ let convertTemplateFingering (template: ChordTemplate) (stringIndex: int) =
     | f when f < 0y -> 0uy
     | f -> byte f
 
+let getEOFFret (note: Note) =
+    if note.IsFretHandMute then 128uy ||| byte note.Fret else byte note.Fret
+
+/// Returns the frets of the played notes and the ghost notes that come from the template.
 let fretsFromTemplate (notes: Note array) (ct: ChordTemplate) =
     ct.Frets
-    |> Array.choosei (fun i f ->
-        let isMuted =
-            notes
-            |> Array.exists (fun n -> n.String = sbyte i && n.IsFretHandMute)
+    |> Array.choosei (fun i fret ->
+        match notes |> Array.tryFind (fun n -> n.String = sbyte i) with
+        | Some note -> Some(getEOFFret note)
+        | None when fret >= 0y -> Some(byte fret)
+        | None -> None)
 
-        if f < 0y then
-            None
-        else
-            if isMuted then
-                128uy ||| byte f
-            else
-                byte f
-            |> Some)
-
-let fingeringFromTemplate (ct: ChordTemplate) =
+let fingeringFromTemplate (notes: Note array) (ct: ChordTemplate) =
     ct.Frets
-    |> Array.mapi (fun i x -> if x >= 0y then i else 0xDEADBEEF)
-    |> Array.filter ((<>) 0xDEADBEEF)
-    |> Array.map (convertTemplateFingering ct)
+    |> Array.choosei (fun i fret ->
+        if fret >= 0y || notes |> Array.exists (fun n -> n.String = sbyte i) then
+            Some(convertTemplateFingering ct i)
+        else
+            None)
 
 let bitFlagFromTemplate (ct: ChordTemplate) =
     ct.Frets
@@ -120,7 +118,7 @@ let createNoteGroups (inst: InstrumentalArrangement) =
                 && level.Chords.Exists(fun c -> c.Time = hs.StartTime) |> not)
             |> Seq.map (fun hs ->
                 let ct = inst.ChordTemplates[int hs.ChordId]
-                let fingering = fingeringFromTemplate ct
+                let fingering = fingeringFromTemplate Array.empty ct
 
                 let chordData =
                     { Template = ct
@@ -253,22 +251,17 @@ let convertNotes (inst: InstrumentalArrangement) =
                 |> Option.ofObj
                 |> Option.map (fun hs -> inst.ChordTemplates.[int hs.ChordId])
 
-            let bitFlagFromHandshape =
+            let handshapeBitFlag =
                 handshapeTemplate
                 |> Option.map bitFlagFromTemplate
+                |> Option.defaultValue 0uy
 
             let bitFlags =
                 notes
                 |> Array.map (fun n -> getBitFlag (sbyte n.String))
             let trueBitFlag = bitFlags |> Array.reduce (|||)
-            let commonBitFlag =
-                bitFlagFromHandshape
-                |> Option.defaultValue trueBitFlag
-
-            let ghostBitFlag =
-                bitFlagFromHandshape
-                |> Option.map (fun tbf -> trueBitFlag ^^^ tbf)
-                |> Option.defaultValue 0uy
+            let commonBitFlag = trueBitFlag ||| handshapeBitFlag
+            let ghostBitFlag = handshapeBitFlag &&& ~~~trueBitFlag
 
             let extendedNoteFlags = notes |> Array.map (getExtendedNoteFlags chordOpt)
             let commonExtendedNoteFlags = extendedNoteFlags |> Array.reduce (&&&)
@@ -282,10 +275,7 @@ let convertNotes (inst: InstrumentalArrangement) =
             let frets =
                 handshapeTemplate
                 |> Option.map (fretsFromTemplate notes)
-                |> Option.defaultWith (fun () ->
-                    notes
-                    |> Array.map (fun note ->
-                        if note.IsFretHandMute then 128uy ||| byte note.Fret else byte note.Fret))
+                |> Option.defaultWith (fun () -> notes |> Array.map getEOFFret)
 
             let getSlideEnd = tryGetCommonSlideEnd inst.MetaData.Capo frets notes
             let slide = getSlideEnd (fun n -> n.SlideTo)
@@ -405,7 +395,7 @@ let convertNotes (inst: InstrumentalArrangement) =
             let fingering =
                 handshapeTemplate
                 // Prefer fingering from template
-                |> Option.map fingeringFromTemplate
+                |> Option.map (fingeringFromTemplate notes)
                 |> Option.orElseWith (fun () ->
                     chordOpt
                     |> Option.map (fun x -> x.Fingering))
