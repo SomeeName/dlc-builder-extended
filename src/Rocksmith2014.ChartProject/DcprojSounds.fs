@@ -22,7 +22,7 @@ let private rewritePickScrape fret note =
 
     setValue "hopo" "TAP" note
     [ "tremolo"; "unpitchedSlide"; "ignore" ] |> List.iter (fun name -> mark name note)
-    remove "mute" note
+    [ "mute"; "palmMute" ] |> List.iter (fun name -> remove name note)
 
 let private rewriteMarks fret (sound: XElement) =
     if hasAttribute "slideIn" sound then
@@ -64,7 +64,7 @@ let private rewriteSoundMarks (templates: XElement array) sound =
 /// The chord box of a repeated chord can't show techniques or marks on single strings.
 let private isPlain chord =
     let chordNotes = getChordNotes chord
-    let mutes = chordNotes |> List.map (fun note -> tryAttribute "mute" note)
+    let mutes = chordNotes |> List.map (fun note -> tryAttribute "mute" note, isSet "palmMute" note)
 
     let needsNotes note =
         List.exists (fun name -> isSet name note) [ "linkNext"; "vibrato"; "tremolo"; "expSus" ]
@@ -112,5 +112,7 @@ let private markRepeatedChords beats handShapes sounds =
 
 let rewrite beats templates handShapes sounds =
     sounds |> List.iter (rewriteSoundMarks templates)
+    // Chords that are split into notes do not count as shown chords
+    splitLinkedChords beats sounds
     markRepeatedChords beats handShapes sounds
     sounds |> List.filter (isSet "splitIntoNotes") |> List.iter splitChord

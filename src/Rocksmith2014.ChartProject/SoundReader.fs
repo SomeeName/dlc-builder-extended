@@ -37,6 +37,10 @@ let private readBendValues beats note =
             | _ ->
                 fail $"The project file has an invalid bend: \"%s{value}\".")
 
+/// A note that has both mutes is saved with the full mute and an extra mark for the palm mute.
+let private hasMute mute note =
+    tryAttribute "mute" note = Some mute || (mute = "PALM" && isSet "palmMute" note)
+
 let private readNoteMask fret note =
     let has name value = tryAttribute name note = Some value
 
@@ -45,8 +49,8 @@ let private readNoteMask fret note =
         if isSet "accent" note then NoteMask.Accent
         if isSet "tremolo" note then NoteMask.Tremolo
         if isSet "ignore" note || fret > HighestPlayableFret then NoteMask.Ignore
-        if has "mute" "FULL" then NoteMask.FretHandMute
-        if has "mute" "PALM" then NoteMask.PalmMute
+        if hasMute "FULL" note then NoteMask.FretHandMute
+        if hasMute "PALM" note then NoteMask.PalmMute
         if has "pickDirection" "UP" then NoteMask.PickDirection
         if has "hopo" "HAMMER_ON" then NoteMask.HammerOn
         if has "hopo" "PULL_OFF" then NoteMask.PullOff
@@ -100,7 +104,7 @@ let private hasTechnique chordNote =
     |> List.exists (fun name -> (tryAttribute name chordNote).IsSome)
 
 let private allHaveMute mute chordNotes =
-    chordNotes |> List.forall (fun chordNote -> tryAttribute "mute" chordNote = Some mute)
+    chordNotes |> List.forall (hasMute mute)
 
 type private PreviousChord = { Time: float; TemplateId: int }
 
@@ -164,7 +168,7 @@ type LevelReader(beats: Beat array, templates: ChordTemplate array, handShapes: 
             | None -> fail $"The project file has a chord with the unknown chord template %i{templateId}."
 
         let showNotes = shouldShowNotes time templateId element chordNotes
-        let hasMute mute = (not showNotes || isDcproj element) && not chordNotes.IsEmpty && allHaveMute mute chordNotes
+        let chordHasMute mute = (not showNotes || isDcproj element) && not chordNotes.IsEmpty && allHaveMute mute chordNotes
 
         if not (allHaveMute "FULL" chordNotes) then
             previousChord <- Some { Time = time; TemplateId = templateId }
@@ -176,8 +180,8 @@ type LevelReader(beats: Beat array, templates: ChordTemplate array, handShapes: 
                     if List.exists (isSet "linkNext") chordNotes then ChordMask.LinkNext
                     if isSet "ignore" element || Array.exists (fun fret -> int fret > HighestPlayableFret) template.Frets then
                         ChordMask.Ignore
-                    if hasMute "FULL" then ChordMask.FretHandMute
-                    if hasMute "PALM" then ChordMask.PalmMute
+                    if chordHasMute "FULL" then ChordMask.FretHandMute
+                    if chordHasMute "PALM" then ChordMask.PalmMute
                 }
 
             let chord = Chord(Time = int time, ChordId = int16 templateId, Mask = mask)
@@ -205,7 +209,7 @@ let splitChord chord =
     if isSet "accent" chord then getChordNotes chord |> List.iter (mark "accent")
 
 /// The game shows a chord as a new strum, so chords after a linked note are split into notes.
-let private splitLinkedChords beats sounds =
+let splitLinkedChords beats sounds =
     let linkEnds =
         sounds
         |> List.collect (fun sound -> if isChord sound then getChordNotes sound else [ sound ])

@@ -207,7 +207,10 @@ let private createChordNotes (sng: SNG) (chord: Note) =
                 cn.SlideTo <- chordNotes.SlideTo[i]
                 cn.SlideUnpitchTo <- chordNotes.SlideUnpitchTo[i]
                 cn.Vibrato <- byte chordNotes.Vibrato[i]
-                cn.BendValues <- convertBendData32 chordNotes.BendData[i])
+                cn.BendValues <- convertBendData32 chordNotes.BendData[i]
+                if cn.IsBend then cn.MaxBend <- cn.BendValues |> Seq.map _.Step |> Seq.max
+                // The SNG does not have the tapping finger of a chord note
+                if chordNotes.Mask[i] ?= NoteMask.Tap then cn.Tap <- 1y)
 
             xmlNotes.Add(cn)
 
