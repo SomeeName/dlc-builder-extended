@@ -68,8 +68,11 @@ let convertHandShapes (inst: InstrumentalArrangement) (notes: EOFNote array) =
                     | None ->
                         { Difficulty = diff; Time = n.Position; NewSustain = uint hs.EndTime - n.Position })
 
+            // EOF counts the end time as a part of the section, so sections must not touch
+            let isTouching = level.HandShapes.Exists(fun other -> other.StartTime = hs.EndTime)
+            let endTime = if isTouching then hs.EndTime - 1 else hs.EndTime
             let section =
-                EOFSection.Create(diff, uint hs.StartTime, uint hs.EndTime, if isArpeggio then 0u else 2u)
+                EOFSection.Create(diff, uint hs.StartTime, uint endTime, if isArpeggio then 0u else 2u)
 
             if not (handShapeNotNeeded isArpeggio notesInHs) then
                 Final(SectionCreated section)

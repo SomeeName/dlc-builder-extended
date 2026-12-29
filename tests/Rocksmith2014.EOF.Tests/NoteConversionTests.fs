@@ -30,16 +30,20 @@ let private convertAndPrepare capo (chordNotes: Note list) (notes: Note list) =
     let notes, _, techNotes = convertNotes inst
     prepareNotes Array.empty inst notes, prepareTechNotes inst techNotes
 
-/// Reads the byte after the note flags, where EOF stores the end fret of a slide.
-let private writtenSlideEnd (note: EOFNote) =
+/// Reads the note flags and the byte after them, where EOF stores the end fret of a slide.
+let private readWritten (note: EOFNote) =
     use stream = new MemoryStream()
     BinaryWriterBuilder.binaryWriter { [| note |] } |> BinaryWriterBuilder.toStream stream
     use reader = new BinaryReader(new MemoryStream(stream.ToArray()))
     reader.ReadInt32() |> ignore // Number of notes
     reader.ReadBytes(int (reader.ReadInt16())) |> ignore // Chord name
     reader.ReadBytes(4 + note.Frets.Length + 1) |> ignore // Chord number, difficulty, bit flags, frets, legacy flags
-    reader.ReadBytes(3 * sizeof<uint>) |> ignore // Position, length, flags
-    reader.ReadByte()
+    reader.ReadBytes(2 * sizeof<uint>) |> ignore // Position, length
+    let flags = LanguagePrimitives.EnumOfValue<uint, EOFNoteFlag>(reader.ReadUInt32())
+    flags, reader.ReadBytes(1)
+
+let private writtenFlags = readWritten >> fst
+let private writtenSlideEnd = readWritten >> snd >> Array.exactlyOne
 
 [<Tests>]
 let tests =
@@ -110,9 +114,9 @@ let tests =
             Expect.sequenceEqual (techNotes |> Array.map writtenSlideEnd) [ 12uy; 9uy ] "Tech note slide ends are correct"
         }
 
-        test "Slide end is relative to a lower fret in the handshape" {
+        test "Slide is correct when the handshape has a lower fret that is not played" {
             // Only the 10th fret is played, the 8th fret of the handshape becomes a ghost note
-            let level = Level(Notes = ResizeArray([ slidingNote 100 4y 10y 11y; slidingNote 200 4y 10y 1y ]))
+            let level = Level(Notes = ResizeArray([ slidingNote 100 4y 10y 11y; unpitchedSlidingNote 200 4y 10y 5y ]))
             level.HandShapes.AddRange([ HandShape(0s, 100, 190); HandShape(0s, 200, 290) ])
             let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
             let template, _ = createChord [ Note(String = 4y, Fret = 10y); Note(String = 5y, Fret = 8y) ]
@@ -120,10 +124,11 @@ let tests =
 
             let notes, _, techNotes = convertNotes inst
 
-            Expect.equal (writtenSlideEnd notes[0]) 9uy "Slide end is correct"
-            // Sliding down 9 frets from the 8th fret is not possible, so the string needs its own slide end
-            Expect.equal notes[1].SlideEndFret ValueNone "Second note has no slide end"
-            Expect.equal (writtenSlideEnd (Array.head techNotes[1])) 1uy "Tech note slide end is correct"
+            // When saving, EOF compares the slide end with the ghost note, but not when exporting
+            Expect.equal notes[0].SlideEndFret ValueNone "Pitched slide is not in the note"
+            Expect.equal (writtenSlideEnd (Array.head techNotes[0])) 11uy "Pitched slide end is correct"
+            Expect.equal (Array.head techNotes[0]).Position 101u "Tech note does not touch the note before it"
+            Expect.equal (writtenSlideEnd notes[1]) 5uy "Unpitched slide end is correct"
         }
 
         test "Capo fret is not reduced from a muted open string" {
@@ -244,5 +249,53 @@ let tests =
             let sections = handShapes |> Array.map _.IsSectionCreated
             Expect.sequenceEqual (Array.take 4 sections) [ false; false; true; true ] "First two have no section"
             Expect.hasLength (Array.filter id sections) 2000 "Number of sections is at the limit"
+        }
+
+        test "Notes with different extended flags have the flag that matches the written data" {
+            let chord =
+                [ Note(Time = 100, String = 3y, Fret = 5y, Sustain = 200, IsIgnore = true)
+                  Note(Time = 100, String = 4y, Fret = 5y, Sustain = 200, IsIgnore = true, IsLinkNext = true) ]
+
+            let notes, techNotes = convertAndPrepare 0y chord [ Note(Time = 500, Fret = 5y) ]
+
+            for note in Array.append notes techNotes do
+                let hasFlag = writtenFlags note &&& EOFNoteFlag.EXTENDED_FLAGS <> EOFNoteFlag.ZERO
+                Expect.equal hasFlag (note.ExtendedNoteFlags <> EOFExtendedNoteFlag.ZERO) "Flag is correct"
+        }
+
+        test "Bend at the start of the next note stays on its own note" {
+            let bend time sustain = Note(Time = time, String = 3y, Fret = 5y, Sustain = sustain, BendValues = ResizeArray [ BendValue(time + sustain, 1f) ])
+            let chord = [ bend 100 100; Note(Time = 100, String = 4y, Fret = 5y, Sustain = 300) ]
+
+            let _, techNotes = convertAndPrepare 0y chord [ Note(Time = 200, String = 3y, Fret = 5y); bend 500 0; Note(Time = 501, Fret = 5y) ]
+
+            let bends = techNotes |> Array.filter (fun n -> n.BendStrength.IsValueSome)
+            Expect.sequenceEqual (bends |> Array.map _.Position) [ 199u; 500u ] "Positions are correct"
+        }
+
+        test "Muted chord note with a bend keeps its sustain" {
+            let mutedBend = Note(Time = 100, String = 3y, Fret = 5y, Sustain = 200, IsPalmMute = true, BendValues = ResizeArray [ BendValue(150, 1f) ])
+
+            let notes, _ = convertAndPrepare 0y [ mutedBend; Note(Time = 100, String = 4y, Fret = 5y, Sustain = 200) ] []
+
+            Expect.equal notes[0].ExtendedNoteFlags EOFExtendedNoteFlag.SUSTAIN "Both strings have the sustain flag"
+        }
+
+        test "Handshape that ends where the next one starts is shortened" {
+            let level = Level()
+            let createSustained time fret =
+                createChord [ Note(Time = time, String = 3y, Fret = fret, Sustain = 200); Note(Time = time, String = 4y, Fret = fret, Sustain = 200) ]
+            let template1, chord1 = createSustained 100 5y
+            let template2, chord2 = createSustained 500 7y
+            chord2.ChordId <- 1s
+            level.Chords.AddRange([ chord1; chord2 ])
+            level.HandShapes.AddRange([ HandShape(0s, 100, 500); HandShape(1s, 500, 900) ])
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
+            inst.ChordTemplates.AddRange([ template1; template2 ])
+
+            let notes, _, _ = convertNotes inst
+            let ends = HandShapes.convertHandShapes inst notes |> Array.choose (function SectionCreated s -> Some s.EndTime | _ -> None)
+
+            Expect.sequenceEqual ends [ 499u; 900u ] "End times are correct"
         }
     ]

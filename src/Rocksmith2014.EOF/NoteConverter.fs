@@ -8,7 +8,7 @@ open FlagBuilder
 
 let inline getBitFlag (string: sbyte) = 1uy <<< (int string)
 
-let getNoteFlags (extFlag: EOFExtendedNoteFlag) (note: Note) =
+let getNoteFlags (note: Note) =
     flags {
         if note.IsFretHandMute then EOFNoteFlag.STRING_MUTE
         if note.IsPalmMute then EOFNoteFlag.PALM_MUTE
@@ -34,20 +34,16 @@ let getNoteFlags (extFlag: EOFExtendedNoteFlag) (note: Note) =
                 EOFNoteFlag.SLIDE_UP
             else
                 EOFNoteFlag.SLIDE_DOWN
-
-        if extFlag <> EOFExtendedNoteFlag.ZERO then
-            EOFNoteFlag.EXTENDED_FLAGS
     }
 
 let getExtendedNoteFlags (chordData: ChordData option) (note: Note) =
-    let sustainFlagNeeded =
-        note.Sustain > 0 &&
-        match chordData with
-        | Some _ ->
-            not (note.IsLinkNext || note.IsVibrato || note.IsBend || note.IsTremolo || note.IsSlide || note.IsUnpitchedSlide)
-        | None ->
-            // EOF removes the sustain of muted notes without the flag
-            note.IsPalmMute || note.IsFretHandMute
+    // EOF removes the sustain of these notes without the flag
+    let isMuted = note.IsPalmMute || note.IsFretHandMute
+    let isPlainChordNote =
+        chordData.IsSome
+        && not (note.IsVibrato || note.IsBend || note.IsTremolo || note.IsSlide || note.IsUnpitchedSlide)
+
+    let sustainFlagNeeded = note.Sustain > 0 && not note.IsLinkNext && (isMuted || isPlainChordNote)
 
     flags {
         if note.IsIgnore then
@@ -196,23 +192,23 @@ let convertBendValue (step: float32) =
 
 let isOpenString (fret: byte) = fret &&& 127uy = 0uy
 
+/// Returns zero if there are only open strings.
+let private getLowestFret (frets: byte array) =
+    match frets |> Array.filter (isOpenString >> not) with
+    | [||] -> 0
+    | fretted -> fretted |> Array.map (fun f -> int (f &&& 127uy)) |> Array.min
+
 /// Returns the slide end for the whole chord if all its notes slide the same distance.
-/// EOF counts the distance from the lowest fret, including ghost notes but not open strings.
-let tryGetCommonSlideEnd (capo: sbyte) (frets: byte array) (notes: Note array) (getSlideTo: Note -> sbyte) =
+let tryGetCommonSlideEnd (capo: sbyte) (lowestFret: int) (notes: Note array) (getSlideTo: Note -> sbyte) =
     let distance = getSlideTo notes[0] - notes[0].Fret
     let isCommon = notes |> Array.forall (fun n -> getSlideTo n > 0y && getSlideTo n - n.Fret = distance)
+    let slideEnd = lowestFret + int distance
 
-    match frets |> Array.filter (isOpenString >> not) with
-    | [||] ->
-        ValueNone
-    | fretted ->
-        let lowestFret = fretted |> Array.map (fun f -> f &&& 127uy) |> Array.min
-        let slideEnd = int lowestFret + int distance
-        // A lower ghost note may not have room for the slide
-        if isCommon && slideEnd > int (max 0y capo) then ValueSome(byte slideEnd) else ValueNone
+    if isCommon && lowestFret > 0 && slideEnd > int (max 0y capo) then ValueSome(byte slideEnd) else ValueNone
 
 let convertNotes (inst: InstrumentalArrangement) =
     let noteGroups = createNoteGroups inst
+    let noteStarts = noteGroups |> Array.map (fun x -> x.Difficulty, x.Time) |> Set.ofArray
 
     noteGroups
     |> Array.Parallel.mapi (fun index { Chord = chordOpt; Notes = notes; Time = time; Difficulty = diff } ->
@@ -280,13 +276,20 @@ let convertNotes (inst: InstrumentalArrangement) =
                 |> Option.map (fretsFromTemplate notes)
                 |> Option.defaultWith (fun () -> notes |> Array.map getEOFFret)
 
-            let getSlideEnd = tryGetCommonSlideEnd inst.MetaData.Capo frets notes
-            let slide = getSlideEnd (fun n -> n.SlideTo)
-            let unpitchedSlide = getSlideEnd (fun n -> n.SlideUnpitchTo)
+            // EOF counts the slide distance from the lowest fret. When exporting, it removes the ghost notes first,
+            // but not from split chords, and not when it checks the pitched slides before saving.
+            let lowestFret = getLowestFret frets
+            let lowestPlayedFret = notes |> Array.map getEOFFret |> getLowestFret
+            let getSlideEnd lowestFret = tryGetCommonSlideEnd inst.MetaData.Capo lowestFret notes
 
-            let noteFlags =
-                notes
-                |> Array.mapi (fun i n -> getNoteFlags extendedNoteFlags[i] n)
+            let hasLowerGhostNote = lowestFret < lowestPlayedFret
+
+            let slide = if hasLowerGhostNote then ValueNone else getSlideEnd lowestFret (fun n -> n.SlideTo)
+            let unpitchedSlide =
+                let lowestFret = if splitFlag = EOFNoteFlag.ZERO then lowestPlayedFret else lowestFret
+                getSlideEnd lowestFret (fun n -> n.SlideUnpitchTo)
+
+            let noteFlags = notes |> Array.map getNoteFlags
 
             let commonFlags =
                 let c = noteFlags |> Array.reduce (&&&)
@@ -309,7 +312,6 @@ let convertNotes (inst: InstrumentalArrangement) =
                                 Difficulty = diff
                                 BitFlag = getBitFlag (sbyte n.String)
                                 Position = uint (n.Time + n.Sustain)
-                                Flags = EOFNoteFlag.EXTENDED_FLAGS
                                 ExtendedNoteFlags = EOFExtendedNoteFlag.STOP
                                 ActualNotePosition = time
                                 EndPosition = time + uint maxSus
@@ -329,7 +331,8 @@ let convertNotes (inst: InstrumentalArrangement) =
                         { EOFNote.Empty with
                             Difficulty = diff
                             BitFlag = bitFlags[i]
-                            Position = time
+                            // At the start of the note, EOF could also use the slide for a linked note before it
+                            Position = if hasLowerGhostNote && n.IsSlide then time + 1u else time
                             Flags = flag &&& (~~~ commonFlags)
                             SlideEndFret =
                                 if slide.IsNone && n.IsSlide then
@@ -353,8 +356,6 @@ let convertNotes (inst: InstrumentalArrangement) =
                     if not n.IsBend then
                         Array.empty
                     else
-                        let endPosition = time + uint maxSus
-
                         n.BendValues.ToArray()
                         // Don't import 0 strength bends at note start time
                         |> Array.filter (fun bv -> not (bv.Time = n.Time && bv.Step = 0.0f))
@@ -363,7 +364,8 @@ let convertNotes (inst: InstrumentalArrangement) =
                             // whose time stamp is way before the chord itself
                             let position = max (uint bv.Time) time
                             // EOF would read a bend at the start of the next note as a part of that note
-                            let position = if n.IsLinkNext then min position (endPosition - 1u) else position
+                            let position =
+                                if position > time && noteStarts.Contains(diff, position) then position - 1u else position
 
                             { EOFNote.Empty with
                                 Difficulty = diff
@@ -372,7 +374,7 @@ let convertNotes (inst: InstrumentalArrangement) =
                                 Flags = EOFNoteFlag.RS_NOTATION ||| EOFNoteFlag.BEND
                                 BendStrength = ValueSome (convertBendValue bv.Step)
                                 ActualNotePosition = time
-                                EndPosition = endPosition
+                                EndPosition = time + uint maxSus
                             }
                         )
                 )
