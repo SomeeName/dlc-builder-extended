@@ -35,7 +35,6 @@ let private movePosition (techNote: EOFNote) =
 
 let private convertToPreBend (techNote: EOFNote) =
     { techNote with
-        Flags = techNote.Flags ||| EOFNoteFlag.EXTENDED_FLAGS
         ExtendedNoteFlags = techNote.ExtendedNoteFlags ||| EOFExtendedNoteFlag.PRE_BEND }
 
 let combineTechNotes (techNotes: EOFNote array) =

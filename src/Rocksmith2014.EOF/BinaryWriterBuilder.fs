@@ -26,6 +26,8 @@ type BinaryWriterBuilder () =
 
             notes
             |> Array.iter (fun note ->
+                let hasExtendedFlags = note.ExtendedNoteFlags <> EOFExtendedNoteFlag.ZERO
+
                 writeString b note.ChordName
                 b.Write(note.ChordNumber)
                 b.Write(note.Difficulty)
@@ -35,11 +37,11 @@ type BinaryWriterBuilder () =
                 b.Write(note.LegacyBitFlags)
                 b.Write(note.Position)
                 b.Write(note.Length)
-                b.Write(note.Flags |> uint)
+                b.Write((if hasExtendedFlags then note.Flags ||| EOFNoteFlag.EXTENDED_FLAGS else note.Flags) |> uint)
                 note.SlideEndFret |> ValueOption.iter b.Write
                 note.BendStrength |> ValueOption.iter b.Write
                 note.UnpitchedSlideEndFret |> ValueOption.iter b.Write
-                if note.ExtendedNoteFlags <> EOFExtendedNoteFlag.ZERO then b.Write(note.ExtendedNoteFlags |> uint)
+                if hasExtendedFlags then b.Write(note.ExtendedNoteFlags |> uint)
             )
 
     member _.Yield (sections: EOFSection array) =
