@@ -11,7 +11,7 @@ let toFile path (f: Writer) = using (new BinaryWriter(File.Create(path))) f
 let toStream s (f: Writer) = using (new BinaryWriter(s)) f
 
 let writeString (b: BinaryWriter) (str: string) =
-    let bytes = Encoding.ASCII.GetBytes(str)
+    let bytes = Encoding.UTF8.GetBytes(str)
     b.Write(bytes.Length |> int16)
     b.Write(bytes)
 
