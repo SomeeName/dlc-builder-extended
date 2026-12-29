@@ -109,4 +109,26 @@ let tests =
             Expect.equal notes[0].SlideEndFret ValueNone "Chord has no slide end"
             Expect.sequenceEqual (techNotes |> Array.map writtenSlideEnd) [ 12uy; 9uy ] "Tech note slide ends are correct"
         }
+
+        test "Slide end is relative to a lower fret in the handshape" {
+            // Only the 10th fret is played, the 8th fret of the handshape becomes a ghost note
+            let level = Level(Notes = ResizeArray([ slidingNote 100 4y 10y 11y; slidingNote 200 4y 10y 1y ]))
+            level.HandShapes.AddRange([ HandShape(0s, 100, 190); HandShape(0s, 200, 290) ])
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
+            let template, _ = createChord [ Note(String = 4y, Fret = 10y); Note(String = 5y, Fret = 8y) ]
+            inst.ChordTemplates.Add(template)
+
+            let notes, _, techNotes = convertNotes inst
+
+            Expect.equal (writtenSlideEnd notes[0]) 9uy "Slide end is correct"
+            // Sliding down 9 frets from the 8th fret is not possible, so the string needs its own slide end
+            Expect.equal notes[1].SlideEndFret ValueNone "Second note has no slide end"
+            Expect.equal (writtenSlideEnd (Array.head techNotes[1])) 1uy "Tech note slide end is correct"
+        }
+
+        test "Capo fret is not reduced from a muted open string" {
+            let notes, _ = convertAndPrepare 2y [] [ Note(Time = 100, Fret = 0y, IsFretHandMute = true) ]
+
+            Expect.equal notes[0].Frets[0] 128uy "Muted open string is unchanged"
+        }
     ]

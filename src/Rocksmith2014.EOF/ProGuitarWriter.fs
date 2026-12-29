@@ -92,7 +92,7 @@ let prepareNotes (handShapeResult: HsResult array) (inst: InstrumentalArrangemen
             let capo = byte inst.MetaData.Capo
             let newFrets =
                 n.Frets
-                |> Array.map (fun f -> if f = 0uy then 0uy else f - capo)
+                |> Array.map (fun f -> if isOpenString f then f else f - capo)
             let newSlide = n.SlideEndFret |> ValueOption.map (fun f -> f - capo)
             let newUpSlide = n.UnpitchedSlideEndFret |> ValueOption.map (fun f -> f - capo)
             { n with Frets = newFrets; SlideEndFret = newSlide; UnpitchedSlideEndFret = newUpSlide })
