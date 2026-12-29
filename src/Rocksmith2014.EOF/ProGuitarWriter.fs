@@ -101,6 +101,12 @@ let prepareNotes (handShapeResult: HsResult array) (inst: InstrumentalArrangemen
 
     removeCapo inst.MetaData.Capo notes
 
+let prepareTechNotes (inst: InstrumentalArrangement) (techNotes: EOFNote array array) =
+    techNotes
+    |> Array.concat
+    |> removeCapo inst.MetaData.Capo
+    |> combineTechNotes
+
 let writeProTrack (name: string) (imported: ImportedArrangement) =
     let inst = imported.Data
     let notes, fingeringData, techNotes = convertNotes inst
@@ -111,11 +117,7 @@ let writeProTrack (name: string) (imported: ImportedArrangement) =
     let handShapes = handShapeResult |> Array.choose (function SectionCreated s -> Some s | _ -> None)
 
     let fingeringData = fingeringData |> Array.concat
-    let techNotes =
-        techNotes
-        |> Array.concat
-        |> removeCapo inst.MetaData.Capo
-        |> combineTechNotes
+    let techNotes = prepareTechNotes inst techNotes
 
     let techNotesData = getTechNoteData techNotes
     let tremoloSections = createTremoloSections notes

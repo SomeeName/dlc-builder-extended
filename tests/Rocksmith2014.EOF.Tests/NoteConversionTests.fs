@@ -28,7 +28,7 @@ let private convertAndPrepare capo (chordNotes: Note list) (notes: Note list) =
         level.Chords.Add(chord)
 
     let notes, _, techNotes = convertNotes inst
-    prepareNotes Array.empty inst notes, techNotes |> Array.concat |> removeCapo capo
+    prepareNotes Array.empty inst notes, prepareTechNotes inst techNotes
 
 /// Reads the byte after the note flags, where EOF stores the end fret of a slide.
 let private writtenSlideEnd (note: EOFNote) =
