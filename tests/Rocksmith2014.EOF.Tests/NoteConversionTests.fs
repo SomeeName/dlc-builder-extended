@@ -5,6 +5,41 @@ open Rocksmith2014.EOF.EOFTypes
 open Rocksmith2014.EOF.ProGuitarWriter
 open Rocksmith2014.EOF.NoteConverter
 open Rocksmith2014.XML
+open System.IO
+
+let private slidingNote time string fret slideTo =
+    Note(Time = time, String = string, Fret = fret, SlideTo = slideTo, Sustain = 100)
+
+let private unpitchedSlidingNote time string fret slideTo =
+    Note(Time = time, String = string, Fret = fret, SlideUnpitchTo = slideTo, Sustain = 100)
+
+let private createChord (notes: Note list) =
+    let template = ChordTemplate()
+    notes |> List.iter (fun n -> template.Frets[int n.String] <- n.Fret)
+    template, Chord(Time = notes.Head.Time, ChordId = 0s, ChordNotes = ResizeArray(notes))
+
+let private convertAndPrepare capo (chordNotes: Note list) (notes: Note list) =
+    let level = Level(Notes = ResizeArray(notes))
+    let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level, MetaData = MetaData(Capo = capo))
+
+    if not chordNotes.IsEmpty then
+        let template, chord = createChord chordNotes
+        inst.ChordTemplates.Add(template)
+        level.Chords.Add(chord)
+
+    let notes, _, techNotes = convertNotes inst
+    prepareNotes Array.empty inst notes, Array.concat techNotes
+
+/// Reads the byte after the note flags, where EOF stores the end fret of a slide.
+let private writtenSlideEnd (note: EOFNote) =
+    use stream = new MemoryStream()
+    BinaryWriterBuilder.binaryWriter { [| note |] } |> BinaryWriterBuilder.toStream stream
+    use reader = new BinaryReader(new MemoryStream(stream.ToArray()))
+    reader.ReadInt32() |> ignore // Number of notes
+    reader.ReadBytes(int (reader.ReadInt16())) |> ignore // Chord name
+    reader.ReadBytes(4 + note.Frets.Length + 1) |> ignore // Chord number, difficulty, bit flags, frets, legacy flags
+    reader.ReadBytes(3 * sizeof<uint>) |> ignore // Position, length, flags
+    reader.ReadByte()
 
 [<Tests>]
 let tests =
@@ -29,5 +64,49 @@ let tests =
             Expect.equal notes[1].Frets[0] 3uy "2nd note fret correct"
             Expect.equal notes[2].Frets[0] 6uy "3rd note fret correct"
             Expect.equal notes[2].Frets[1] 5uy "4th note fret correct"
+        }
+
+        test "Slide end of a chord is the target of its lowest fret" {
+            // The higher string has the lower fret
+            let chord = [ slidingNote 100545 4y 10y 11y; slidingNote 100545 5y 8y 9y ]
+            let splitNotes = [ slidingNote 100818 4y 11y 10y; slidingNote 100818 5y 9y 8y ]
+
+            let notes, _ = convertAndPrepare 0y chord splitNotes
+
+            Expect.sequenceEqual (notes |> Array.map writtenSlideEnd) [ 9uy; 8uy ] "Slide ends are correct"
+        }
+
+        test "Slide end of a chord is correct when the lowest string has the lowest fret" {
+            let chord = [ slidingNote 100 4y 8y 9y; slidingNote 100 5y 10y 11y ]
+            let splitNotes = [ slidingNote 200 4y 9y 8y; slidingNote 200 5y 11y 10y ]
+
+            let notes, _ = convertAndPrepare 0y chord splitNotes
+
+            Expect.sequenceEqual (notes |> Array.map writtenSlideEnd) [ 9uy; 8uy ] "Slide ends are correct"
+        }
+
+        test "Unpitched slide end of a chord is the target of its lowest fret" {
+            let chord = [ unpitchedSlidingNote 100 4y 10y 5y; unpitchedSlidingNote 100 5y 8y 3y ]
+
+            let notes, _ = convertAndPrepare 0y chord []
+
+            Expect.equal (writtenSlideEnd notes[0]) 3uy "Slide end is correct"
+        }
+
+        test "Capo fret is reduced from the slide end of a chord" {
+            let chord = [ slidingNote 100 4y 10y 11y; slidingNote 100 5y 8y 9y ]
+
+            let notes, _ = convertAndPrepare 2y chord []
+
+            Expect.equal (writtenSlideEnd notes[0]) 7uy "Slide end is correct"
+        }
+
+        test "Strings that slide different distances get their own slide ends" {
+            let chord = [ slidingNote 100 4y 10y 12y; slidingNote 100 5y 8y 9y ]
+
+            let notes, techNotes = convertAndPrepare 0y chord []
+
+            Expect.equal notes[0].SlideEndFret ValueNone "Chord has no slide end"
+            Expect.sequenceEqual (techNotes |> Array.map writtenSlideEnd) [ 12uy; 9uy ] "Tech note slide ends are correct"
         }
     ]

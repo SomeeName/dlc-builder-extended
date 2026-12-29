@@ -265,17 +265,20 @@ let convertNotes (inst: InstrumentalArrangement) =
             let slideCheck slideTo fret distance =
                 slideTo > 0y && fret - slideTo = distance
 
+            // EOF stores one slide end per chord: the target of its lowest fret
+            let lowestFretNote = notes |> Array.minBy (fun n -> n.Fret)
+
             let slide =
-                let slideTo = notes[0].SlideTo
-                let distance = notes[0].Fret - slideTo
+                let slideTo = lowestFretNote.SlideTo
+                let distance = lowestFretNote.Fret - slideTo
                 if slideTo > 0y && notes |> Array.forall (fun n -> slideCheck n.SlideTo n.Fret distance) then
                     ValueSome (byte slideTo)
                 else
                     ValueNone
 
             let unpitchedSlide =
-                let uSlideTo = notes[0].SlideUnpitchTo
-                let distance = notes[0].Fret - uSlideTo
+                let uSlideTo = lowestFretNote.SlideUnpitchTo
+                let distance = lowestFretNote.Fret - uSlideTo
                 if uSlideTo > 0y && notes |> Array.forall (fun n -> slideCheck n.SlideUnpitchTo n.Fret distance) then
                     ValueSome (byte uSlideTo)
                 else
