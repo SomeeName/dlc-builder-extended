@@ -67,6 +67,20 @@ let getArrangementType (inst: InstrumentalArrangement) =
     | "bass" -> 4uy
     | _ -> 0uy
 
+/// EOF stores fret numbers relative to the capo.
+let removeCapo (capoFret: sbyte) (notes: EOFNote array) =
+    if capoFret > 0y then
+        let capo = byte capoFret
+
+        notes
+        |> Array.map (fun n ->
+            { n with
+                Frets = n.Frets |> Array.map (fun f -> if isOpenString f then f else f - capo)
+                SlideEndFret = n.SlideEndFret |> ValueOption.map (fun f -> f - capo)
+                UnpitchedSlideEndFret = n.UnpitchedSlideEndFret |> ValueOption.map (fun f -> f - capo) })
+    else
+        notes
+
 let prepareNotes (handShapeResult: HsResult array) (inst: InstrumentalArrangement) (notes: EOFNote array) =
     let updates =
         handShapeResult
@@ -85,19 +99,7 @@ let prepareNotes (handShapeResult: HsResult array) (inst: InstrumentalArrangemen
                 | true, length -> { n with Length = length }
                 | false, _ -> n)
 
-    // Fix fret numbers if capo is used
-    if inst.MetaData.Capo > 0y then
-        notes
-        |> Array.map (fun n ->
-            let capo = byte inst.MetaData.Capo
-            let newFrets =
-                n.Frets
-                |> Array.map (fun f -> if isOpenString f then f else f - capo)
-            let newSlide = n.SlideEndFret |> ValueOption.map (fun f -> f - capo)
-            let newUpSlide = n.UnpitchedSlideEndFret |> ValueOption.map (fun f -> f - capo)
-            { n with Frets = newFrets; SlideEndFret = newSlide; UnpitchedSlideEndFret = newUpSlide })
-    else
-        notes
+    removeCapo inst.MetaData.Capo notes
 
 let writeProTrack (name: string) (imported: ImportedArrangement) =
     let inst = imported.Data
@@ -112,6 +114,7 @@ let writeProTrack (name: string) (imported: ImportedArrangement) =
     let techNotes =
         techNotes
         |> Array.concat
+        |> removeCapo inst.MetaData.Capo
         |> combineTechNotes
 
     let techNotesData = getTechNoteData techNotes

@@ -28,7 +28,7 @@ let private convertAndPrepare capo (chordNotes: Note list) (notes: Note list) =
         level.Chords.Add(chord)
 
     let notes, _, techNotes = convertNotes inst
-    prepareNotes Array.empty inst notes, Array.concat techNotes
+    prepareNotes Array.empty inst notes, techNotes |> Array.concat |> removeCapo capo
 
 /// Reads the byte after the note flags, where EOF stores the end fret of a slide.
 let private writtenSlideEnd (note: EOFNote) =
@@ -130,5 +130,29 @@ let tests =
             let notes, _ = convertAndPrepare 2y [] [ Note(Time = 100, Fret = 0y, IsFretHandMute = true) ]
 
             Expect.equal notes[0].Frets[0] 128uy "Muted open string is unchanged"
+        }
+
+        test "Note on a string that is not in the handshape is kept" {
+            let notes = [ 0y, 12y; 1y, 12y; 2y, 14y ] |> List.map (fun (string, fret) -> Note(Time = 100, String = string, Fret = fret))
+            let level = Level(Notes = ResizeArray(notes))
+            level.HandShapes.Add(HandShape(0s, 100, 200))
+            let inst = InstrumentalArrangement(Levels = ResizeArray.singleton level)
+            let template, _ = createChord notes[0..1]
+            inst.ChordTemplates.Add(template)
+
+            let notes, fingering, _ = convertNotes inst
+
+            Expect.equal notes[0].BitFlag 0b111uy "All strings are used"
+            Expect.equal notes[0].GhostBitFlag 0uy "No string is a ghost note"
+            Expect.sequenceEqual notes[0].Frets [ 12uy; 12uy; 14uy ] "Frets are correct"
+            Expect.hasLength fingering[0] 3 "Each string has a finger"
+        }
+
+        test "Capo fret is reduced from the slide ends of tech notes" {
+            let chord = [ slidingNote 100 4y 10y 12y; slidingNote 100 5y 8y 9y ]
+
+            let _, techNotes = convertAndPrepare 2y chord []
+
+            Expect.sequenceEqual (techNotes |> Array.map writtenSlideEnd) [ 10uy; 7uy ] "Slide ends are correct"
         }
     ]
