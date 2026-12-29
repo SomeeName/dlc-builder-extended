@@ -311,4 +311,21 @@ let tests =
                 loadEdited "guitar-and-bass" "<eventPoints/>" "<eventPoints/><dcArrangementProvenance>playOnly</dcArrangementProvenance>")
             expectError "newer version of the chart editor" (fun () ->
                 loadEdited "guitar-and-bass" "<chartFormatVersion>3" "<chartFormatVersion>4")
+
+        testCase "Note and chord with both mutes keep both" <| fun _ ->
+            let mutes = "mute=\"FULL\" palmMute=\"T\""
+            let note = $"<soundNote p=\"5 1/4\" ep=\"5 1/4\" string=\"0\" fret=\"3\" {mutes}/>"
+            let level = loadWithSound (note + createChord "5 1/2" "" mutes)
+
+            let hasBothMutes = level.Notes.Exists(fun note -> note.IsFretHandMute && note.IsPalmMute)
+            Expect.isTrue hasBothMutes "Note has both mutes"
+            let chord = Seq.last level.Chords
+            Expect.isTrue (chord.IsFretHandMute && chord.IsPalmMute) "Chord has both mutes"
+
+        testCase "Repeated chord after a linked chord has chord notes" <| fun _ ->
+            // The second chord is split into notes, so the third one is the first that is shown as a chord
+            let linkedNote = "<soundNote p=\"5 1/4\" ep=\"5 1/2\" string=\"1\" fret=\"3\" linkNext=\"T\"/>"
+            let level = loadWithSound (linkedNote + createChord "5 1/2" "" "" + createChord "5 3/4" "" "")
+
+            Expect.isTrue (Seq.last level.Chords).HasChordNotes "Chord has chord notes"
     ]

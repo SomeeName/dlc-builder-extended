@@ -385,7 +385,14 @@ let sngToXmlConversionTests =
                   MaxBend = 0.f
                   BendData = [||] }
 
-            let xml = SngToXml.convertChord testSng c
+            let chordNotes = testSng.ChordNotes[0]
+            let bendData = { UsedCount = 2; BendValues = [| BendValue.Create(66.7f, 2.f); BendValue.Create(66.8f, 1.f) |] }
+            let chordNotes =
+                { chordNotes with
+                    Mask = chordNotes.Mask |> Array.updateAt 2 NoteMask.Tap
+                    BendData = chordNotes.BendData |> Array.updateAt 3 bendData }
+
+            let xml = SngToXml.convertChord { testSng with ChordNotes = [| chordNotes |] } c
 
             Expect.equal xml.Time 66_660 "Time code is same"
             Expect.equal xml.ChordId (int16 c.ChordId) "Chord ID is same"
@@ -396,6 +403,8 @@ let sngToXmlConversionTests =
             Expect.isTrue xml.IsIgnore "Ignore is same"
             Expect.isTrue xml.IsPalmMute "Palm-mute is same"
             Expect.hasLength xml.ChordNotes 5 "Chord notes were created"
+            Expect.sequenceEqual (xml.ChordNotes |> Seq.map _.IsTap) [ false; true; false; false; false ] "One string is tapped"
+            Expect.equal xml.ChordNotes[2].MaxBend 2.f "Bend strength is correct"
 
         testCase "Chord (no chord notes)" <| fun _ ->
             let c =
