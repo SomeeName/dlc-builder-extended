@@ -193,6 +193,23 @@ let convertBendValue (step: float32) =
     else
         byte step
 
+let isOpenString (fret: byte) = fret &&& 127uy = 0uy
+
+/// Returns the slide end for the whole chord if all its notes slide the same distance.
+/// EOF counts the distance from the lowest fret, including ghost notes but not open strings.
+let tryGetCommonSlideEnd (capo: sbyte) (frets: byte array) (notes: Note array) (getSlideTo: Note -> sbyte) =
+    let distance = getSlideTo notes[0] - notes[0].Fret
+    let isCommon = notes |> Array.forall (fun n -> getSlideTo n > 0y && getSlideTo n - n.Fret = distance)
+
+    match frets |> Array.filter (isOpenString >> not) with
+    | [||] ->
+        ValueNone
+    | fretted ->
+        let lowestFret = fretted |> Array.map (fun f -> f &&& 127uy) |> Array.min
+        let slideEnd = int lowestFret + int distance
+        // A lower ghost note may not have room for the slide
+        if isCommon && slideEnd > int (max 0y capo) then ValueSome(byte slideEnd) else ValueNone
+
 let convertNotes (inst: InstrumentalArrangement) =
     let noteGroups = createNoteGroups inst
 
@@ -262,27 +279,17 @@ let convertNotes (inst: InstrumentalArrangement) =
                 else
                     EOFNoteFlag.ZERO
 
-            let slideCheck slideTo fret distance =
-                slideTo > 0y && fret - slideTo = distance
+            let frets =
+                handshapeTemplate
+                |> Option.map (fretsFromTemplate notes)
+                |> Option.defaultWith (fun () ->
+                    notes
+                    |> Array.map (fun note ->
+                        if note.IsFretHandMute then 128uy ||| byte note.Fret else byte note.Fret))
 
-            // EOF stores one slide end per chord: the target of its lowest fret
-            let lowestFretNote = notes |> Array.minBy (fun n -> n.Fret)
-
-            let slide =
-                let slideTo = lowestFretNote.SlideTo
-                let distance = lowestFretNote.Fret - slideTo
-                if slideTo > 0y && notes |> Array.forall (fun n -> slideCheck n.SlideTo n.Fret distance) then
-                    ValueSome (byte slideTo)
-                else
-                    ValueNone
-
-            let unpitchedSlide =
-                let uSlideTo = lowestFretNote.SlideUnpitchTo
-                let distance = lowestFretNote.Fret - uSlideTo
-                if uSlideTo > 0y && notes |> Array.forall (fun n -> slideCheck n.SlideUnpitchTo n.Fret distance) then
-                    ValueSome (byte uSlideTo)
-                else
-                    ValueNone
+            let getSlideEnd = tryGetCommonSlideEnd inst.MetaData.Capo frets notes
+            let slide = getSlideEnd (fun n -> n.SlideTo)
+            let unpitchedSlide = getSlideEnd (fun n -> n.SlideUnpitchTo)
 
             let noteFlags =
                 notes
@@ -296,14 +303,6 @@ let convertNotes (inst: InstrumentalArrangement) =
                     else
                         c
                 if unpitchedSlide.IsNone then c2 &&& (~~~ EOFNoteFlag.UNPITCH_SLIDE) else c2
-
-            let frets =
-                handshapeTemplate
-                |> Option.map (fretsFromTemplate notes)
-                |> Option.defaultWith (fun () ->
-                    notes
-                    |> Array.map (fun note ->
-                        if note.IsFretHandMute then 128uy ||| byte note.Fret else byte note.Fret))
 
             let maxSus = (notes |> Array.maxBy (fun n -> n.Sustain)).Sustain
             let stopTechNotes =
