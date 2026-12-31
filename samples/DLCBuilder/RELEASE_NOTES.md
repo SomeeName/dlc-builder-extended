@@ -1,3 +1,31 @@
+## 3.7.1 (Released 2026-12-31)
+
+This version only fixes bugs, most of them in the EOF projects you get when you open a PSARC.
+
+**"Import PSARC File" with "Create EOF project" turned on in the settings** (only the EOF project was wrong)
+
+- Chord slides could end on the wrong fret. Thanks to AgonasiGen for finding this!
+- Slides could also end on the wrong fret when the handshape had a lower fret that wasn't played, or when the song uses a capo.
+- Notes on strings that aren't part of the handshape could be missing.
+- Open strings that are muted in a chord could be wrong.
+- Many notes inside handshapes were too long or too short, and muted notes lost their sustain.
+- Some finger numbers were missing.
+- Letters like é and Japanese text turned into question marks.
+- Some EOF projects couldn't be opened because of a rare kind of chord.
+- Bends at the end of a note could end up on the next note.
+
+If you already have an EOF project made this way, import the PSARC again to get a correct one.
+
+**"Import PSARC File"** (the XML files were wrong)
+
+- Bends in chords had a bend strength of 0. The bend points themselves were still there.
+- Taps in chords were lost.
+
+**Adding a .dcproj project**
+
+- Notes with both a palm mute and a full mute lost the palm mute.
+- Some chords were missing their notes.
+
 ## 3.7.0 (Released 2026-12-27)
 
 You don't need Wwise anymore to make wem files, DLC Builder can do it by itself now. If you have Wwise installed it still uses that, but you can switch in the settings under "Create Wem Files With".
